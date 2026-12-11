@@ -4,8 +4,11 @@
     android:layout_height="match_parent"
     android:fitsSystemWindows="true"
     android:orientation="vertical"
-    android:padding="16dp">
+    android:paddingHorizontal="16dp"
+    android:paddingTop="8dp"
+    android:paddingBottom="12dp">
 
+    <!-- Cartella -->
     <Button
         android:id="@+id/pulsanteCartella"
         android:layout_width="match_parent"
@@ -16,7 +19,6 @@
         android:id="@+id/testoCartella"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
         android:textAppearance="?attr/textAppearanceBodyMedium" />
 
     <TextView
@@ -25,10 +27,11 @@
         android:layout_height="wrap_content"
         android:textAppearance="?attr/textAppearanceBodySmall" />
 
+    <!-- Avvio della riproduzione -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="4dp"
         android:orientation="horizontal">
 
         <Button
@@ -50,19 +53,55 @@
             android:text="@string/casuale" />
     </LinearLayout>
 
-    <TextView
+    <!-- Interruttore generale delle esclusioni -->
+    <com.google.android.material.materialswitch.MaterialSwitch
+        android:id="@+id/interruttoreEsclusioni"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="16dp"
-        android:text="@string/in_riproduzione"
-        android:textAppearance="?attr/textAppearanceLabelMedium" />
+        android:text="@string/usa_esclusioni" />
+
+    <!-- Schede: tutti i brani / ordine di riproduzione -->
+    <com.google.android.material.tabs.TabLayout
+        android:id="@+id/schede"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content" />
+
+    <TextView
+        android:id="@+id/testoSuggerimento"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp"
+        android:textAppearance="?attr/textAppearanceBodySmall" />
+
+    <FrameLayout
+        android:layout_width="match_parent"
+        android:layout_height="0dp"
+        android:layout_weight="1">
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/elencoBrani"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+        <androidx.recyclerview.widget.RecyclerView
+            android:id="@+id/elencoCoda"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:visibility="gone" />
+    </FrameLayout>
+
+    <!-- Lettore, sempre visibile in basso -->
+    <com.google.android.material.divider.MaterialDivider
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginBottom="8dp" />
 
     <TextView
         android:id="@+id/testoInRiproduzione"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:ellipsize="end"
-        android:maxLines="2"
+        android:maxLines="1"
         android:textAppearance="?attr/textAppearanceTitleMedium" />
 
     <TextView
@@ -71,10 +110,37 @@
         android:layout_height="wrap_content"
         android:textAppearance="?attr/textAppearanceBodySmall" />
 
+    <SeekBar
+        android:id="@+id/barraAvanzamento"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="4dp" />
+
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginTop="8dp"
+        android:orientation="horizontal"
+        android:paddingHorizontal="16dp">
+
+        <TextView
+            android:id="@+id/testoTempo"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:text="0:00"
+            android:textAppearance="?attr/textAppearanceBodySmall" />
+
+        <TextView
+            android:id="@+id/testoDurata"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:text="0:00"
+            android:textAppearance="?attr/textAppearanceBodySmall" />
+    </LinearLayout>
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
         android:orientation="horizontal">
 
         <Button
@@ -101,11 +167,4 @@
             android:layout_weight="1"
             android:text="@string/successivo" />
     </LinearLayout>
-
-    <androidx.recyclerview.widget.RecyclerView
-        android:id="@+id/elencoBrani"
-        android:layout_width="match_parent"
-        android:layout_height="0dp"
-        android:layout_marginTop="12dp"
-        android:layout_weight="1" />
 </LinearLayout>

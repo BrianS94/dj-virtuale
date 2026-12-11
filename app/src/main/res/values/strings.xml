@@ -23,4 +23,15 @@
     <string name="pausa">❚❚</string>
     <string name="precedente">⏮</string>
     <string name="successivo">⏭</string>
+    <string name="usa_esclusioni">Salta i brani esclusi</string>
+    <string name="escludi">Escludi questo brano</string>
+    <string name="scheda_brani">Tutti i brani</string>
+    <string name="scheda_coda">Ordine di riproduzione</string>
+    <string name="suggerimento_brani">Spunta ☑ i brani da escludere dalla riproduzione</string>
+    <string name="suggerimento_brani_disattivo">Esclusioni spente: ora suonano anche i brani spuntati</string>
+    <string name="suggerimento_coda">Ecco l\'ordine in cui verranno suonati i brani</string>
+    <string name="coda_vuota">Premi «In ordine» o «Casuale» per creare l\'ordine di riproduzione</string>
+    <string name="brano_escluso">Questo brano è escluso: togli la spunta o spegni «Salta i brani esclusi»</string>
+    <string name="tutti_esclusi">Tutti i brani sono esclusi: non c\'è niente da suonare</string>
+    <string name="conteggio_esclusi">%1$s · %2$d esclusi</string>
 </resources>
