@@ -15,8 +15,9 @@
 var SCHEDA_DA_APPROVARE = "Da approvare";
 var SCHEDA_APPROVATE = "Approvate";
 
-// "Da approvare": A Data e ora, B Nome, C Canzone / Link, D note tue, E Approva
-var DA_COL_RICHIESTA = 3, DA_COL_APPROVA = 5;
+// "Da approvare": A Data e ora, B Nome, C Canzone / Link, poi la colonna "Approva"
+// (trovata dal suo titolo, così funziona anche se aggiungi o togli colonne).
+var DA_COL_RICHIESTA = 3;
 // "Approvate": A Titolo, B Link, C Nome file, D Sul telefono, E YouTube (link del video o ricerca)
 var INTESTAZIONI_APPROVATE = ["Titolo", "Link", "Nome file (Canzone - Artista)", "Sul telefono", "YouTube"];
 var COL_TITOLO = 1, COL_LINK = 2, COL_NOME_FILE = 3, COL_SUL_TELEFONO = 4, COL_CERCA = 5;
@@ -123,8 +124,9 @@ var CANZONI_DEL_TELEFONO = [
 function configura() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var da = trovaScheda(SCHEDA_DA_APPROVARE) || ss.getSheets()[0];
-  da.getRange(1, DA_COL_APPROVA).setValue("Approva").setFontWeight("bold");
-  if (da.getLastRow() > 1) da.getRange(2, DA_COL_APPROVA, da.getLastRow() - 1, 1).insertCheckboxes();
+  var colApprova = colonnaApprova(da);
+  da.getRange(1, colApprova).setValue("Approva").setFontWeight("bold");
+  if (da.getLastRow() > 1) da.getRange(2, colApprova, da.getLastRow() - 1, 1).insertCheckboxes();
 
   var ok = trovaScheda(SCHEDA_APPROVATE) || ss.insertSheet(SCHEDA_APPROVATE);
   // Riga di intestazione (la scheda finora non l'aveva)
@@ -188,7 +190,7 @@ function doPost(e) {
 
     var da = trovaScheda(SCHEDA_DA_APPROVARE) || SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
     da.appendRow([adesso(), nome || "—", canzone]);
-    da.getRange(da.getLastRow(), DA_COL_APPROVA).insertCheckboxes();
+    da.getRange(da.getLastRow(), colonnaApprova(da)).insertCheckboxes();
     return risposta({ ok: true });
   } catch (err) {
     return risposta({ ok: false, errore: err.message });
@@ -219,12 +221,12 @@ function quandoModificato(e) {
   var nome = scheda.getName().trim().toLowerCase();
 
   // Spunta "Approva" in "Da approvare" → la riga passa tra le approvate.
-  if (nome === SCHEDA_DA_APPROVARE.toLowerCase() &&
-      e.range.getColumn() <= DA_COL_APPROVA && e.range.getLastColumn() >= DA_COL_APPROVA) {
+  var colApprova = nome === SCHEDA_DA_APPROVARE.toLowerCase() ? colonnaApprova(scheda) : 0;
+  if (colApprova && e.range.getColumn() <= colApprova && e.range.getLastColumn() >= colApprova) {
     var ok = trovaScheda(SCHEDA_APPROVATE);
     // Dal basso verso l'alto, così cancellare una riga non sposta le successive.
     for (var riga = e.range.getLastRow(); riga >= Math.max(2, e.range.getRow()); riga--) {
-      if (scheda.getRange(riga, DA_COL_APPROVA).getValue() !== true) continue;
+      if (scheda.getRange(riga, colApprova).getValue() !== true) continue;
       var richiesta = String(scheda.getRange(riga, DA_COL_RICHIESTA).getValue()).trim();
       var link = /^https?:\/\//i.test(richiesta) ? richiesta : "";
       var titolo = link ? (infoVideo(link).titolo || richiesta) : richiesta;
@@ -346,6 +348,16 @@ function chiaveParte(p) {
 // ------------------------------------------------------------
 // Utilità
 // ------------------------------------------------------------
+/** Colonna con il titolo "Approva" nella prima riga; se non c'è, la prima colonna libera dopo C. */
+function colonnaApprova(scheda) {
+  var ultima = Math.max(scheda.getLastColumn(), DA_COL_RICHIESTA);
+  var titoli = scheda.getRange(1, 1, 1, ultima).getValues()[0];
+  for (var i = 0; i < titoli.length; i++) {
+    if (String(titoli[i]).trim().toLowerCase() === "approva") return i + 1;
+  }
+  return ultima + 1;
+}
+
 function trovaScheda(nome) {
   var cercato = nome.toLowerCase();
   var schede = SpreadsheetApp.getActiveSpreadsheet().getSheets();
