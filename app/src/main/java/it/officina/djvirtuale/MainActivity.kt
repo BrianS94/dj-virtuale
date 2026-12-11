@@ -151,7 +151,7 @@ class MainActivity : AppCompatActivity() {
         // Elenco "Da scaricare": canzoni approvate nel gestore ma non ancora sul telefono
         adapterDaScaricare = BraniAdapter(
             modalitaCoda = true,
-            alTocco = { pos -> daScaricare?.getOrNull(pos)?.let { cercaOnline(it.titolo) } },
+            alTocco = { pos -> daScaricare?.getOrNull(pos)?.let { apriSuYouTube(it) } },
             allaPressioneLunga = { pos -> daScaricare?.getOrNull(pos)?.let { copiaNome(it.titolo) } }
         )
         elencoDaScaricare.layoutManager = LinearLayoutManager(this)
@@ -374,20 +374,16 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    /** Apre la ricerca della canzone su un negozio di musica scelto. */
-    private fun cercaOnline(titolo: String) {
-        val siti = arrayOf("Bandcamp", "Qobuz", "Amazon Music")
-        val q = Uri.encode(titolo)
-        val indirizzi = arrayOf(
-            "https://bandcamp.com/search?q=$q",
-            "https://www.qobuz.com/it-it/search?q=$q",
-            "https://music.amazon.it/search/$q"
-        )
-        MaterialAlertDialogBuilder(this)
-            .setTitle(getString(R.string.cerca_su, titolo))
-            .setItems(siti) { _, i -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(indirizzi[i]))) }
-            .setNegativeButton(R.string.annulla, null)
-            .show()
+    /** Apre la canzone su YouTube (il video, oppure la ricerca se il link manca). */
+    private fun apriSuYouTube(canzone: Gestore.Approvata) {
+        val link = canzone.link.ifBlank {
+            "https://www.youtube.com/results?search_query=" + Uri.encode(canzone.titolo)
+        }
+        try {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(link)))
+        } catch (e: Exception) {
+            avviso(link, lungo = true)
+        }
     }
 
     /** Copia il nome con cui salvare il file, così il DJ virtuale lo riconosce. */

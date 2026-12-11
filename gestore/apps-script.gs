@@ -6,8 +6,7 @@
 // Cosa fa:
 // 1. Il sito (playlist-hangar) aggiunge le richieste nella scheda "Da approvare".
 // 2. Spunti la casella "Approva" (colonna E) → la riga passa da sola in "Approvate",
-//    con il nome file suggerito "Canzone - Artista", e ti arriva un'email con i link
-//    per cercarla su Bandcamp, Qobuz e Amazon Music.
+//    con il nome file suggerito "Canzone - Artista", e ti arriva un'email con il link YouTube.
 //    (Funziona anche se incolli a mano una riga in "Approvate".)
 // 3. Il DJ virtuale legge le approvate e scrive "Sul telefono: sì/no".
 // La colonna D di "Da approvare" (le tue note, es. "già controllate") non viene toccata.
@@ -18,8 +17,8 @@ var SCHEDA_APPROVATE = "Approvate";
 
 // "Da approvare": A Data e ora, B Nome, C Canzone / Link, D note tue, E Approva
 var DA_COL_RICHIESTA = 3, DA_COL_APPROVA = 5;
-// "Approvate": A Titolo, B Link, C Nome file, D Sul telefono, E Cerca
-var INTESTAZIONI_APPROVATE = ["Titolo", "Link", "Nome file (Canzone - Artista)", "Sul telefono", "Cerca su Bandcamp"];
+// "Approvate": A Titolo, B Link, C Nome file, D Sul telefono, E YouTube (link del video o ricerca)
+var INTESTAZIONI_APPROVATE = ["Titolo", "Link", "Nome file (Canzone - Artista)", "Sul telefono", "YouTube"];
 var COL_TITOLO = 1, COL_LINK = 2, COL_NOME_FILE = 3, COL_SUL_TELEFONO = 4, COL_CERCA = 5;
 
 // Nomi file già presenti sul telefono per le canzoni approvate finora (preparati da Claude).
@@ -94,6 +93,29 @@ var NOMI_GIA_PRONTI = {
   "Do Some War Work, Baby (Remastered)": "Do Some War Work, Baby - Cootie Williams"
 };
 
+// Canzoni già sul telefono che mancavano in "Approvate": titolo YouTube, link, nome file.
+var CANZONI_DEL_TELEFONO = [
+  ["I’m Walkin’", "https://www.youtube.com/watch?v=PaPYuUMLFIM", "I'm Walkin' - Fats Domino"],
+  ["Boogie Man", "https://www.youtube.com/watch?v=2x-xqjrp-f0", "Boogie Man - Sid Phillips"],
+  ["That's Where My Money Goes", "https://www.youtube.com/watch?v=dXH8lH1MKoM", "That's Where My Money Goes - Indigo Swing"],
+  ["Moonlight Savings Time", "https://www.youtube.com/watch?v=F6WzyPpiR9w", "Moonlight Savings Time - Hannah Gill"],
+  ["I Know How To Do It - Naomi & Her Handsome Devils", "https://www.youtube.com/watch?v=0LBUfJQfMdQ", "I Know How To Do It - Naomi & Her Handsome Devils"],
+  ["You Need to Rock", "https://www.youtube.com/watch?v=khTkiB9yDZc", "You Need To Rock - Reverent Juke"],
+  ["Eva Cassidy - Wade in the Water", "https://www.youtube.com/watch?v=9-hKDYQ6F54", "Wade In The Water - Eva Cassidy"],
+  ["Je veux", "https://www.youtube.com/watch?v=Z7cuTnbF-2c", "Je Veux - Zaz"],
+  ["Bill Bailey Won't You Please Come Home", "https://www.youtube.com/watch?v=3HwqMIpv-As", "Bill Bailey Won't You Please Come Home - Ella Fitzgerald"],
+  ["I Just Want To Make Love To You (Remastered)", "https://www.youtube.com/watch?v=i4_We_kmuVc", "I Just Want To Make Love To You - Etta James"],
+  ["I Can't Stop Now", "https://www.youtube.com/watch?v=aP4IFAVsWbg", "I Can't Stop Now - Blue Harlem"],
+  ["Swing, Brother, Swing", "https://www.youtube.com/watch?v=l_H4jrPUdl8", "Swing, Brother, Swing - Brooks Prumo Orchestra"],
+  ["Pennies From Heaven - Naomi & Her Handsome Devils", "https://www.youtube.com/watch?v=LADvXQ2yVFg", "Pennies From Heaven - Naomi & Her Handsome Devils"],
+  ["What Did She Do ?", "https://www.youtube.com/watch?v=TL935XZVRgA", "What Did She Do - Reverent Juke"],
+  ["Pass The Bounce", "https://www.youtube.com/watch?v=4GlHmJQomqo", "Pass The Bounce - Brooks Prumo Orchestra"],
+  ["Sweet Vanilla", "https://www.youtube.com/watch?v=MMlCFV6GqCA", "Sweet Vanilla - Le Dancing Pepa Swing Band"],
+  ["Walk'em", "https://www.youtube.com/watch?v=BiXvVOpnz3g", "Walk 'Em - Swing Shouters"],
+  ["Nosey Joe", "https://www.youtube.com/watch?v=7PjXGoHdssU", "Nosey Joe - Bull Moose Jackson"],
+  ["Black Coffee", "https://www.youtube.com/watch?v=h2R5ifRlhAk", "Black Coffee - Le Dancing Pepa Swing Band"]
+];
+
 // ------------------------------------------------------------
 // DA ESEGUIRE UNA VOLTA SOLA: in Apps Script scegli "configura" dal menu in alto e premi ▶ Esegui.
 // Prepara le colonne, compila i nomi file delle approvate e attiva lo spostamento automatico.
@@ -109,6 +131,7 @@ function configura() {
   if (String(ok.getRange(1, 1).getValue()).trim() !== INTESTAZIONI_APPROVATE[0]) ok.insertRowBefore(1);
   ok.getRange(1, 1, 1, INTESTAZIONI_APPROVATE.length).setValues([INTESTAZIONI_APPROVATE]).setFontWeight("bold");
   ok.setFrozenRows(1);
+  importaCanzoniDelTelefono(ok);
   for (var r = 2; r <= ok.getLastRow(); r++) {
     if (String(ok.getRange(r, COL_TITOLO).getValue()).trim() && !String(ok.getRange(r, COL_NOME_FILE).getValue()).trim()) {
       completaRiga(ok, r, false);
@@ -120,6 +143,27 @@ function configura() {
   });
   ScriptApp.newTrigger("quandoModificato").forSpreadsheet(ss).onEdit().create();
   Logger.log("Configurazione completata");
+}
+
+/** Aggiunge in "Approvate" le canzoni del telefono che non ci sono ancora (confronto per link YouTube). */
+function importaCanzoniDelTelefono(ok) {
+  var presenti = {};
+  if (ok.getLastRow() > 1) {
+    ok.getRange(2, COL_LINK, ok.getLastRow() - 1, 1).getValues().forEach(function (r) {
+      var id = idVideo(r[0]);
+      if (id) presenti[id] = true;
+    });
+  }
+  CANZONI_DEL_TELEFONO.forEach(function (c) {
+    if (presenti[idVideo(c[1])]) return;
+    ok.appendRow([c[0], c[1], c[2], "no", c[1]]);
+  });
+}
+
+/** Codice del video da un link YouTube (quello dopo "v=" o dopo "youtu.be/"). */
+function idVideo(link) {
+  var m = String(link).match(/(?:v=|youtu\.be\/)([\w-]{11})/);
+  return m ? m[1] : "";
 }
 
 // ------------------------------------------------------------
@@ -156,7 +200,7 @@ function doGet(e) {
       var titolo = String(r[COL_TITOLO - 1]).trim();
       if (!titolo) return;
       var nomeFile = String(r[COL_NOME_FILE - 1]).trim() || titolo;
-      elenco.push({ titolo: nomeFile, richiesta: titolo });
+      elenco.push({ titolo: nomeFile, richiesta: titolo, link: linkYouTube(String(r[COL_LINK - 1]).trim(), nomeFile) });
     });
   }
   return risposta({ ok: true, approvate: elenco });
@@ -204,8 +248,8 @@ function completaRiga(scheda, riga, avvisa) {
   var nomeFile = NOMI_GIA_PRONTI[titolo] || nomeSuggerito(titolo, link);
   scheda.getRange(riga, COL_NOME_FILE).setValue(nomeFile);
   if (!String(scheda.getRange(riga, COL_SUL_TELEFONO).getValue()).trim()) scheda.getRange(riga, COL_SUL_TELEFONO).setValue("no");
-  scheda.getRange(riga, COL_CERCA).setValue(linkRicerca("bandcamp", nomeFile));
-  if (avvisa) mandaEmail(nomeFile, link || titolo);
+  scheda.getRange(riga, COL_CERCA).setValue(linkYouTube(link, nomeFile));
+  if (avvisa) mandaEmail(nomeFile, titolo, linkYouTube(link, nomeFile));
 }
 
 /**
@@ -241,26 +285,22 @@ function pulisci(t) {
   return String(t).replace(/\s*[\(\[][^\)\]]*[\)\]]/g, "").replace(/\s+/g, " ").trim();
 }
 
-function linkRicerca(sito, titolo) {
-  var q = encodeURIComponent(titolo);
-  if (sito === "qobuz") return "https://www.qobuz.com/it-it/search?q=" + q;
-  if (sito === "amazon") return "https://music.amazon.it/search/" + q;
-  return "https://bandcamp.com/search?q=" + q;
+/** Link del video se c'è, altrimenti la ricerca su YouTube del nome della canzone. */
+function linkYouTube(link, nomeFile) {
+  if (link) return link;
+  return "https://www.youtube.com/results?search_query=" + encodeURIComponent(nomeFile);
 }
 
-function mandaEmail(nomeFile, richiesta) {
+function mandaEmail(nomeFile, richiesta, link) {
   var destinatario = Session.getEffectiveUser().getEmail();
   if (!destinatario) return;
   MailApp.sendEmail({
     to: destinatario,
-    subject: "🎵 Nuova canzone da scaricare: " + nomeFile,
+    subject: "🎵 Nuova canzone approvata: " + nomeFile,
     htmlBody:
       "<p>Hai approvato <b>" + nomeFile + "</b>.</p>" +
       "<p>Richiesta originale: " + richiesta + "</p>" +
-      "<p>Cercala qui:<br>" +
-      "<a href='" + linkRicerca("bandcamp", nomeFile) + "'>Bandcamp</a> · " +
-      "<a href='" + linkRicerca("qobuz", nomeFile) + "'>Qobuz</a> · " +
-      "<a href='" + linkRicerca("amazon", nomeFile) + "'>Amazon Music</a></p>" +
+      "<p>▶ <a href='" + link + "'>Apri su YouTube</a></p>" +
       "<p>Salva il file con il nome <b>" + nomeFile + "</b> nella cartella della musica: " +
       "il DJ virtuale lo riconoscerà e segnerà «Sul telefono: sì». " +
       "Se preferisci un altro nome, correggilo nella colonna «Nome file» del foglio.</p>"

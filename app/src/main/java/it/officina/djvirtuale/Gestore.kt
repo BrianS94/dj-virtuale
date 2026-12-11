@@ -18,8 +18,8 @@ object Gestore {
     private const val INDIRIZZO =
         "https://script.google.com/macros/s/AKfycbzZ3rUbEa35u8QJvYjlyVRUeqrRZ631fCdbqqk3D_GG2nXQhkhI67wfwIaaaYl4zXZpxQ/exec"
 
-    /** Una canzone approvata: titolo "Canzone - Artista" e richiesta originale (testo o link). */
-    data class Approvata(val titolo: String, val richiesta: String)
+    /** Una canzone approvata: nome file "Canzone - Artista", richiesta originale e link YouTube. */
+    data class Approvata(val titolo: String, val richiesta: String, val link: String)
 
     /** Elenco delle approvate, oppure null se il gestore non risponde (niente internet, script vecchio…). */
     fun leggiApprovate(): List<Approvata>? = try {
@@ -27,7 +27,7 @@ object Gestore {
         val elenco = json.optJSONArray("approvate") ?: return null
         (0 until elenco.length()).map {
             val o = elenco.getJSONObject(it)
-            Approvata(o.optString("titolo"), o.optString("richiesta"))
+            Approvata(o.optString("titolo"), o.optString("richiesta"), o.optString("link"))
         }.filter { it.titolo.isNotBlank() }
     } catch (e: Exception) {
         null
