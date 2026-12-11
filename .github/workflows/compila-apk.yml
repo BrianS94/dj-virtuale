@@ -1,0 +1,49 @@
+name: Compila APK
+
+# Parte da sola a ogni modifica del codice, oppure a mano dalla scheda "Actions".
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  compila:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Scarica il codice
+        uses: actions/checkout@v4
+
+      - name: Prepara Java 17
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Prepara Gradle
+        uses: gradle/actions/setup-gradle@v4
+
+      - name: Compila l'app
+        run: |
+          chmod +x gradlew
+          ./gradlew assembleDebug --stacktrace
+          cp app/build/outputs/apk/debug/app-debug.apk dj-virtuale.apk
+
+      - name: Salva l'APK tra i file della build
+        uses: actions/upload-artifact@v4
+        with:
+          name: dj-virtuale-apk
+          path: dj-virtuale.apk
+
+      - name: Pubblica la versione (Release) da scaricare dal telefono
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v0.1.${{ github.run_number }}
+          name: DJ virtuale 0.1.${{ github.run_number }}
+          body: |
+            Per installare: scarica **dj-virtuale.apk** qui sotto dal telefono e aprilo.
+            Modifica: ${{ github.event.head_commit.message }}
+          files: dj-virtuale.apk
+          make_latest: true

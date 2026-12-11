@@ -1,0 +1,26 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">DJ virtuale</string>
+    <string name="versione">versione %1$s</string>
+    <string name="scegli_cartella">Scegli la cartella della musica</string>
+    <string name="nessuna_cartella">Nessuna cartella scelta</string>
+    <string name="cartella_scelta">Cartella: %1$s</string>
+    <string name="ricerca_in_corso">Cerco i brani…</string>
+    <string name="nessun_brano">Nessun brano audio trovato in questa cartella</string>
+    <plurals name="brani_trovati">
+        <item quantity="one">%1$d brano trovato</item>
+        <item quantity="other">%1$d brani trovati</item>
+    </plurals>
+    <string name="errore_lettura">Non riesco a leggere la cartella. Prova a sceglierla di nuovo.</string>
+    <string name="prima_scegli_cartella">Prima scegli la cartella della musica</string>
+    <string name="in_ordine">▶ In ordine</string>
+    <string name="casuale">🔀 Casuale</string>
+    <string name="in_riproduzione">In riproduzione</string>
+    <string name="niente_in_riproduzione">Nessun brano</string>
+    <string name="modalita_in_ordine">Modalità: in ordine</string>
+    <string name="modalita_casuale">Modalità: casuale</string>
+    <string name="play">▶</string>
+    <string name="pausa">❚❚</string>
+    <string name="precedente">⏮</string>
+    <string name="successivo">⏭</string>
+</resources>
