@@ -76,14 +76,24 @@ class MainActivity : AppCompatActivity() {
     private var trascinandoBarra = false
     private val gestoreTempo = Handler(Looper.getMainLooper())
     private var lavoroAnalisi: Job? = null
+    /** Vero se dopo la scelta della cartella dobbiamo proseguire con la rinomina dei file. */
+    private var rinominaDopoScelta = false
 
     private val sceltaCartella =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
             if (uri != null) {
-                contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                // Permesso di lettura e scrittura (la scrittura serve per rinominare i file).
+                try {
+                    contentResolver.takePersistableUriPermission(
+                        uri, Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_WRITE_URI_PERMISSION
+                    )
+                } catch (e: SecurityException) {
+                    contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                }
                 preferenze.edit().putString("cartella", uri.toString()).apply()
-                caricaBrani(uri)
+                caricaBrani(uri, poiRinomina = rinominaDopoScelta)
             }
+            rinominaDopoScelta = false
         }
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -221,6 +231,7 @@ class MainActivity : AppCompatActivity() {
         when (item.itemId) {
             R.id.menu_cartella -> sceltaCartella.launch(null)
             R.id.menu_copia_elenco -> copiaElenco()
+            R.id.menu_rinomina -> chiediRinomina()
             R.id.menu_volume -> {
                 item.isChecked = !item.isChecked
                 Volume.impostazioni(this).edit().putBoolean(Volume.CHIAVE_ATTIVO, item.isChecked).apply()
@@ -296,7 +307,7 @@ class MainActivity : AppCompatActivity() {
         if (uri == null) testoConteggio.text = getString(R.string.nessuna_cartella)
     }
 
-    private fun caricaBrani(uri: Uri) {
+    private fun caricaBrani(uri: Uri, poiRinomina: Boolean = false) {
         mostraCartella(uri)
         testoConteggio.text = getString(R.string.ricerca_in_corso)
         lifecycleScope.launch {
@@ -312,6 +323,84 @@ class MainActivity : AppCompatActivity() {
             aggiornaStato()
             scorriAlBranoInRiproduzione()
             analizzaVolumi()
+            if (poiRinomina) chiediRinomina()
+        }
+    }
+
+    // ---------------- Rinomina dei file in "Canzone - Artista" ----------------
+
+    private fun cartellaSalvata(): Uri? = preferenze.getString("cartella", null)?.let { Uri.parse(it) }
+
+    private fun puoScrivere(uri: Uri): Boolean =
+        contentResolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }
+
+    private fun chiediRinomina() {
+        val cartella = cartellaSalvata()
+        if (cartella == null || brani.isEmpty()) {
+            avvisaListaVuota()
+            return
+        }
+        // La prima volta serve il permesso di modifica: si sceglie di nuovo la stessa cartella.
+        if (!puoScrivere(cartella)) {
+            MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.rinomina_titolo)
+                .setMessage(R.string.rinomina_permesso)
+                .setPositiveButton(R.string.ok) { _, _ ->
+                    rinominaDopoScelta = true
+                    sceltaCartella.launch(cartella)
+                }
+                .setNegativeButton(R.string.annulla, null)
+                .show()
+            return
+        }
+        val cambi = RinominaFile.prepara(this, brani)
+        if (cambi.isEmpty()) {
+            Toast.makeText(this, getString(R.string.rinomina_niente), Toast.LENGTH_LONG).show()
+            return
+        }
+        val esempio = cambi.first()
+        MaterialAlertDialogBuilder(this)
+            .setTitle(R.string.rinomina_titolo)
+            .setMessage(
+                getString(
+                    R.string.rinomina_conferma, cambi.size, brani.size - cambi.size,
+                    esempio.brano.titolo, esempio.nuovoNome.removeSuffix(esempio.brano.estensione)
+                )
+            )
+            .setPositiveButton(R.string.rinomina_si) { _, _ -> eseguiRinomina(cartella, cambi) }
+            .setNegativeButton(R.string.annulla, null)
+            .show()
+    }
+
+    private fun eseguiRinomina(cartella: Uri, cambi: List<RinominaFile.Cambio>) {
+        // La coda punta ai vecchi nomi: fermiamo la musica prima di rinominare.
+        controller?.run {
+            stop()
+            clearMediaItems()
+        }
+        testoAnalisi.visibility = View.VISIBLE
+        testoAnalisi.text = getString(R.string.rinomina_in_corso)
+        lifecycleScope.launch {
+            val esito = withContext(Dispatchers.IO) { RinominaFile.esegui(this@MainActivity, cambi) }
+            // Spunte di esclusione e misure di volume passano ai nuovi nomi.
+            val misure = Volume.misure(this@MainActivity)
+            val modifica = misure.edit()
+            for ((vecchio, nuovo) in esito.rinominati) {
+                if (esclusi.remove(vecchio)) esclusi.add(nuovo)
+                if (misure.contains(vecchio)) {
+                    modifica.putFloat(nuovo, misure.getFloat(vecchio, Volume.RIFERIMENTO_LUFS)).remove(vecchio)
+                }
+            }
+            modifica.apply()
+            preferenze.edit().putStringSet("esclusi", HashSet(esclusi)).apply()
+            adapterBrani.impostaEsclusioni(esclusi, esclusioniAttive)
+            val messaggio = if (esito.errori == 0) {
+                getString(R.string.rinomina_fatto, esito.rinominati.size)
+            } else {
+                getString(R.string.rinomina_fatto_errori, esito.rinominati.size, esito.errori)
+            }
+            Toast.makeText(this@MainActivity, messaggio, Toast.LENGTH_LONG).show()
+            caricaBrani(cartella)
         }
     }
 

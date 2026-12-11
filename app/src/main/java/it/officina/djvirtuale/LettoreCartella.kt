@@ -4,8 +4,8 @@ import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
 
-/** Un brano trovato nella cartella. */
-data class Brano(val titolo: String, val uri: Uri)
+/** Un brano trovato nella cartella. [estensione] è per esempio ".mp3" (vuota se non nota). */
+data class Brano(val titolo: String, val uri: Uri, val estensione: String = "")
 
 /**
  * Cerca tutti i file audio nella cartella scelta, sottocartelle comprese.
@@ -39,7 +39,9 @@ object LettoreCartella {
                     esplora(context, albero, id, risultato)
                 } else if (eAudio(nome, tipo)) {
                     val uri = DocumentsContract.buildDocumentUriUsingTree(albero, id)
-                    risultato.add(Brano(nome.substringBeforeLast('.'), uri))
+                    val punto = nome.lastIndexOf('.')
+                    val estensione = if (punto > 0) nome.substring(punto) else ""
+                    risultato.add(Brano(nome.substringBeforeLast('.'), uri, estensione))
                 }
             }
         }

@@ -17,6 +17,10 @@
         android:title="@string/copia_elenco"
         app:showAsAction="never" />
     <item
+        android:id="@+id/menu_rinomina"
+        android:title="@string/rinomina_titolo"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_cartella"
         android:title="@string/cambia_cartella"
         app:showAsAction="never" />
