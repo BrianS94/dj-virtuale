@@ -16,10 +16,13 @@ Il link porta sempre all'ultima versione. Ogni modifica al codice crea da sola u
 - La cartella si sceglie con la finestra standard di Android; l'app la ricorda.
 - La musica continua con lo schermo spento grazie a un servizio con notifica (MediaSessionService).
 - File principali: `app/src/main/java/it/officina/djvirtuale/`
-  - `MainActivity.kt` schermata principale
-  - `PlaybackService.kt` riproduzione in sottofondo
+  - `MainActivity.kt` schermata principale (elenchi, esclusioni, coda, anticipo, ricerca, rinomina)
+  - `PlaybackService.kt` riproduzione in sottofondo e correzione del volume
+  - `AnalisiVolume.kt` misura del volume percepito (EBU R128 / BS.1770)
+  - `Volume.kt` misure salvate e impostazioni del volume uniforme (-14 LUFS)
   - `LettoreCartella.kt` ricerca dei file audio nella cartella
-  - `BraniAdapter.kt` elenco dei brani
+  - `RinominaFile.kt` rinomina dei file in "Canzone - Artista" secondo `app/src/main/assets/nomi_puliti.tsv`
+  - `BraniAdapter.kt` elenchi dei brani (con filtro di ricerca)
 - `app/firma-debug.jks` è una chiave di firma di prova, salvata apposta nel repository così ogni nuova versione si installa sopra la precedente.
 
 ## Caratteri e stile

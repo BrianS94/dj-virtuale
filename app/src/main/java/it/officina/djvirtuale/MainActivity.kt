@@ -42,7 +42,7 @@ import kotlin.random.Random
 
 class MainActivity : AppCompatActivity() {
 
-    private val preferenze by lazy { getSharedPreferences("impostazioni", MODE_PRIVATE) }
+    private val preferenze by lazy { Volume.impostazioni(this) }
 
     private lateinit var pulsanteCartella: Button
     private var nomeCartella: String? = null
@@ -90,7 +90,7 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: SecurityException) {
                     contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                preferenze.edit().putString("cartella", uri.toString()).apply()
+                preferenze.edit().putString(CHIAVE_CARTELLA, uri.toString()).apply()
                 caricaBrani(uri, poiRinomina = rinominaDopoScelta)
             }
             rinominaDopoScelta = false
@@ -119,9 +119,9 @@ class MainActivity : AppCompatActivity() {
         elencoCoda = findViewById(R.id.elencoCoda)
 
         // Impostazioni salvate sul telefono
-        esclusi = (preferenze.getStringSet("esclusi", emptySet()) ?: emptySet()).toMutableSet()
-        esclusioniAttive = preferenze.getBoolean("esclusioni_attive", true)
-        casuale = preferenze.getBoolean("casuale", false)
+        esclusi = (preferenze.getStringSet(CHIAVE_ESCLUSI, emptySet()) ?: emptySet()).toMutableSet()
+        esclusioniAttive = preferenze.getBoolean(CHIAVE_ESCLUSIONI_ATTIVE, true)
+        casuale = preferenze.getBoolean(CHIAVE_CASUALE, false)
 
         // Elenco "Tutti i brani"
         adapterBrani = BraniAdapter(
@@ -168,7 +168,7 @@ class MainActivity : AppCompatActivity() {
         interruttoreEsclusioni.isChecked = esclusioniAttive
         interruttoreEsclusioni.setOnCheckedChangeListener { _, attivo ->
             esclusioniAttive = attivo
-            preferenze.edit().putBoolean("esclusioni_attive", attivo).apply()
+            preferenze.edit().putBoolean(CHIAVE_ESCLUSIONI_ATTIVE, attivo).apply()
             esclusioniCambiate()
             mostraScheda()
         }
@@ -199,9 +199,9 @@ class MainActivity : AppCompatActivity() {
 
         mostraScheda()
 
-        val salvata = preferenze.getString("cartella", null)
-        if (salvata != null && haPermesso(Uri.parse(salvata))) {
-            caricaBrani(Uri.parse(salvata))
+        val salvata = cartellaSalvata()
+        if (salvata != null && haPermesso(salvata)) {
+            caricaBrani(salvata)
         } else {
             mostraCartella(null)
         }
@@ -294,7 +294,7 @@ class MainActivity : AppCompatActivity() {
         val testo = brani.joinToString("\n") { it.titolo }
         val appunti = getSystemService(ClipboardManager::class.java)
         appunti.setPrimaryClip(ClipData.newPlainText(getString(R.string.copia_elenco), testo))
-        Toast.makeText(this, getString(R.string.elenco_copiato, brani.size), Toast.LENGTH_LONG).show()
+        avviso(getString(R.string.elenco_copiato, brani.size), lungo = true)
     }
 
     private fun haPermesso(uri: Uri): Boolean =
@@ -314,7 +314,7 @@ class MainActivity : AppCompatActivity() {
             val trovati = try {
                 withContext(Dispatchers.IO) { LettoreCartella.cercaBrani(this@MainActivity, uri) }
             } catch (e: Exception) {
-                Toast.makeText(this@MainActivity, getString(R.string.errore_lettura), Toast.LENGTH_LONG).show()
+                avviso(getString(R.string.errore_lettura), lungo = true)
                 emptyList()
             }
             brani = trovati
@@ -329,7 +329,7 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- Rinomina dei file in "Canzone - Artista" ----------------
 
-    private fun cartellaSalvata(): Uri? = preferenze.getString("cartella", null)?.let { Uri.parse(it) }
+    private fun cartellaSalvata(): Uri? = preferenze.getString(CHIAVE_CARTELLA, null)?.let { Uri.parse(it) }
 
     private fun puoScrivere(uri: Uri): Boolean =
         contentResolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }
@@ -355,7 +355,7 @@ class MainActivity : AppCompatActivity() {
         }
         val cambi = RinominaFile.prepara(this, brani)
         if (cambi.isEmpty()) {
-            Toast.makeText(this, getString(R.string.rinomina_niente), Toast.LENGTH_LONG).show()
+            avviso(getString(R.string.rinomina_niente), lungo = true)
             return
         }
         val esempio = cambi.first()
@@ -392,14 +392,14 @@ class MainActivity : AppCompatActivity() {
                 }
             }
             modifica.apply()
-            preferenze.edit().putStringSet("esclusi", HashSet(esclusi)).apply()
+            salvaEsclusi()
             adapterBrani.impostaEsclusioni(esclusi, esclusioniAttive)
             val messaggio = if (esito.errori == 0) {
                 getString(R.string.rinomina_fatto, esito.rinominati.size)
             } else {
                 getString(R.string.rinomina_fatto_errori, esito.rinominati.size, esito.errori)
             }
-            Toast.makeText(this@MainActivity, messaggio, Toast.LENGTH_LONG).show()
+            avviso(messaggio, lungo = true)
             caricaBrani(cartella)
         }
     }
@@ -454,8 +454,12 @@ class MainActivity : AppCompatActivity() {
     private fun cambiaEsclusione(brano: Brano, escluso: Boolean) {
         val chiave = brano.uri.toString()
         if (escluso) esclusi.add(chiave) else esclusi.remove(chiave)
-        preferenze.edit().putStringSet("esclusi", HashSet(esclusi)).apply()
+        salvaEsclusi()
         esclusioniCambiate()
+    }
+
+    private fun salvaEsclusi() {
+        preferenze.edit().putStringSet(CHIAVE_ESCLUSI, HashSet(esclusi)).apply()
     }
 
     /** Dopo una spunta o un cambio dell'interruttore: aggiorna elenco, conteggio e coda. */
@@ -505,10 +509,22 @@ class MainActivity : AppCompatActivity() {
 
     private fun avvisaListaVuota() {
         val msg = if (brani.isEmpty()) R.string.prima_scegli_cartella else R.string.tutti_esclusi
-        Toast.makeText(this, getString(msg), Toast.LENGTH_SHORT).show()
+        avviso(getString(msg))
     }
 
     // ---------------- Riproduzione ----------------
+
+    /** Posizione nella coda del lettore del brano con questo indirizzo, o null se non c'è. */
+    private fun indiceNelLettore(c: MediaController, chiave: String): Int? =
+        (0 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it).mediaId == chiave }
+
+    /** Ricostruisce un brano da un elemento della coda del lettore. */
+    private fun branoDa(elemento: MediaItem) =
+        Brano(elemento.mediaMetadata.title?.toString() ?: "", Uri.parse(elemento.mediaId))
+
+    private fun avviso(testo: String, lungo: Boolean = false) {
+        Toast.makeText(this, testo, if (lungo) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
+    }
 
     private fun creaElemento(brano: Brano): MediaItem =
         MediaItem.Builder()
@@ -534,7 +550,7 @@ class MainActivity : AppCompatActivity() {
     private fun suona(coda: List<Brano>, posizione: Int, casuale: Boolean) {
         val c = controller ?: return
         this.casuale = casuale
-        preferenze.edit().putBoolean("casuale", casuale).apply()
+        preferenze.edit().putBoolean(CHIAVE_CASUALE, casuale).apply()
         val primo = coda[posizione]
         val ordine = if (casuale) listOf(primo) + (coda - primo).shuffled() else coda
         c.shuffleModeEnabled = false // il mescolamento lo facciamo noi qui sopra
@@ -550,11 +566,11 @@ class MainActivity : AppCompatActivity() {
         val brano = brani.getOrNull(posizione) ?: return
         val c = controller ?: return
         if (eEscluso(brano)) {
-            Toast.makeText(this, getString(R.string.brano_escluso), Toast.LENGTH_LONG).show()
+            avviso(getString(R.string.brano_escluso), lungo = true)
             return
         }
         val chiave = brano.uri.toString()
-        val indice = (0 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it).mediaId == chiave }
+        val indice = indiceNelLettore(c, chiave)
         if (indice != null) {
             c.seekTo(indice, 0L)
             c.play()
@@ -571,7 +587,7 @@ class MainActivity : AppCompatActivity() {
     private fun anticipa(brano: Brano) {
         val c = controller ?: return
         if (eEscluso(brano)) {
-            Toast.makeText(this, getString(R.string.brano_escluso), Toast.LENGTH_LONG).show()
+            avviso(getString(R.string.brano_escluso), lungo = true)
             return
         }
         if (c.mediaItemCount == 0) {
@@ -579,7 +595,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         val chiave = brano.uri.toString()
-        val indice = (0 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it).mediaId == chiave }
+        val indice = indiceNelLettore(c, chiave)
         val attuale = c.currentMediaItemIndex
         when {
             indice == null -> {
@@ -587,9 +603,9 @@ class MainActivity : AppCompatActivity() {
                 avvisaAnticipato(brano)
             }
             indice == attuale ->
-                Toast.makeText(this, getString(R.string.gia_in_riproduzione), Toast.LENGTH_SHORT).show()
+                avviso(getString(R.string.gia_in_riproduzione))
             indice == attuale + 1 ->
-                Toast.makeText(this, getString(R.string.gia_prossimo), Toast.LENGTH_SHORT).show()
+                avviso(getString(R.string.gia_prossimo))
             indice > attuale -> {
                 c.moveMediaItem(indice, attuale + 1)
                 avvisaAnticipato(brano)
@@ -601,8 +617,7 @@ class MainActivity : AppCompatActivity() {
                     .setMessage(getString(R.string.gia_suonato_testo, brano.titolo))
                     .setPositiveButton(R.string.si_risuona) { _, _ ->
                         val cc = controller ?: return@setPositiveButton
-                        val i = (0 until cc.mediaItemCount).firstOrNull { cc.getMediaItemAt(it).mediaId == chiave }
-                            ?: return@setPositiveButton
+                        val i = indiceNelLettore(cc, chiave) ?: return@setPositiveButton
                         // Togliendolo da prima, il brano in corso scala di uno: rimetterlo
                         // alla posizione attuale lo mette subito dopo il brano in corso.
                         if (i < cc.currentMediaItemIndex) {
@@ -619,12 +634,11 @@ class MainActivity : AppCompatActivity() {
     private fun anticipaDallaCoda(posizione: Int) {
         val c = controller ?: return
         if (posizione !in 0 until c.mediaItemCount) return
-        val elemento = c.getMediaItemAt(posizione)
-        anticipa(Brano(elemento.mediaMetadata.title?.toString() ?: "", Uri.parse(elemento.mediaId)))
+        anticipa(branoDa(c.getMediaItemAt(posizione)))
     }
 
     private fun avvisaAnticipato(brano: Brano) {
-        Toast.makeText(this, getString(R.string.anticipato, brano.titolo), Toast.LENGTH_SHORT).show()
+        avviso(getString(R.string.anticipato, brano.titolo))
     }
 
     /** Tocco su un brano della scheda "Ordine di riproduzione". */
@@ -657,10 +671,7 @@ class MainActivity : AppCompatActivity() {
      */
     private fun aggiornaCoda() {
         val c = controller
-        val coda = if (c == null) emptyList() else (0 until c.mediaItemCount).map { i ->
-            val elemento = c.getMediaItemAt(i)
-            Brano(elemento.mediaMetadata.title?.toString() ?: "", Uri.parse(elemento.mediaId))
-        }
+        val coda = if (c == null) emptyList() else (0 until c.mediaItemCount).map { branoDa(c.getMediaItemAt(it)) }
         adapterCoda.impostaBrani(coda)
         mostraScheda()
         scorriAlBranoInRiproduzione()
@@ -724,5 +735,13 @@ class MainActivity : AppCompatActivity() {
         val secondi = secondiTotali % 60
         return if (ore > 0) "%d:%02d:%02d".format(ore, minuti, secondi)
         else "%d:%02d".format(minuti, secondi)
+    }
+
+    private companion object {
+        // Nomi delle impostazioni salvate sul telefono
+        const val CHIAVE_CARTELLA = "cartella"
+        const val CHIAVE_ESCLUSI = "esclusi"
+        const val CHIAVE_ESCLUSIONI_ATTIVE = "esclusioni_attive"
+        const val CHIAVE_CASUALE = "casuale"
     }
 }
