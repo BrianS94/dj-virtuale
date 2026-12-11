@@ -45,4 +45,6 @@
     <string name="gia_suonato_testo">«%1$s» è già stato suonato in questa serata. Vuoi suonarlo di nuovo come prossimo brano?</string>
     <string name="si_risuona">Sì, suonalo di nuovo</string>
     <string name="annulla">Annulla</string>
+    <string name="copia_elenco">Copia elenco brani</string>
+    <string name="elenco_copiato">Elenco di %1$d brani copiato: incollalo dove vuoi</string>
 </resources>

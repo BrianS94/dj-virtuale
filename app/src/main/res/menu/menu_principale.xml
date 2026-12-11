@@ -13,6 +13,10 @@
         android:title="@string/volume_uniforme"
         app:showAsAction="never" />
     <item
+        android:id="@+id/menu_copia_elenco"
+        android:title="@string/copia_elenco"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_cartella"
         android:title="@string/cambia_cartella"
         app:showAsAction="never" />

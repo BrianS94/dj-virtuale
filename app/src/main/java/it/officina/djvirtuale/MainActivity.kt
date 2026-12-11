@@ -1,5 +1,7 @@
 package it.officina.djvirtuale
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.ComponentName
 import android.content.Intent
 import android.net.Uri
@@ -207,6 +209,7 @@ class MainActivity : AppCompatActivity() {
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
         when (item.itemId) {
             R.id.menu_cartella -> sceltaCartella.launch(null)
+            R.id.menu_copia_elenco -> copiaElenco()
             R.id.menu_volume -> {
                 item.isChecked = !item.isChecked
                 Volume.impostazioni(this).edit().putBoolean(Volume.CHIAVE_ATTIVO, item.isChecked).apply()
@@ -259,6 +262,18 @@ class MainActivity : AppCompatActivity() {
     }
 
     // ---------------- Cartella e brani ----------------
+
+    /** Copia negli appunti l'elenco dei titoli (uno per riga), per incollarlo in un messaggio. */
+    private fun copiaElenco() {
+        if (brani.isEmpty()) {
+            avvisaListaVuota()
+            return
+        }
+        val testo = brani.joinToString("\n") { it.titolo }
+        val appunti = getSystemService(ClipboardManager::class.java)
+        appunti.setPrimaryClip(ClipData.newPlainText(getString(R.string.copia_elenco), testo))
+        Toast.makeText(this, getString(R.string.elenco_copiato, brani.size), Toast.LENGTH_LONG).show()
+    }
 
     private fun haPermesso(uri: Uri): Boolean =
         contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
