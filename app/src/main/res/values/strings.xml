@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">DJ virtuale</string>
-    <string name="versione">versione %1$s</string>
+    <string name="versione">SWING · VERSIONE %1$s</string>
     <string name="scegli_cartella">Scegli la cartella della musica</string>
     <string name="nessuna_cartella">Nessuna cartella scelta</string>
     <string name="cartella_scelta">Cartella: %1$s</string>
@@ -13,8 +13,8 @@
     </plurals>
     <string name="errore_lettura">Non riesco a leggere la cartella. Prova a sceglierla di nuovo.</string>
     <string name="prima_scegli_cartella">Prima scegli la cartella della musica</string>
-    <string name="in_ordine">▶ In ordine</string>
-    <string name="casuale">🔀 Casuale</string>
+    <string name="in_ordine">In ordine</string>
+    <string name="casuale">Casuale</string>
     <string name="in_riproduzione">In riproduzione</string>
     <string name="niente_in_riproduzione">Nessun brano</string>
     <string name="modalita_in_ordine">Modalità: in ordine</string>
@@ -34,4 +34,6 @@
     <string name="brano_escluso">Questo brano è escluso: togli la spunta o spegni «Salta i brani esclusi»</string>
     <string name="tutti_esclusi">Tutti i brani sono esclusi: non c\'è niente da suonare</string>
     <string name="conteggio_esclusi">%1$s · %2$d esclusi</string>
+    <string name="cambia_cartella">Cambia cartella della musica</string>
+    <string name="conteggio_cartella">%1$s · %2$s</string>
 </resources>

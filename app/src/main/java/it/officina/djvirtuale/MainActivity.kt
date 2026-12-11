@@ -6,6 +6,8 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.Menu
+import android.view.MenuItem
 import android.view.View
 import android.widget.Button
 import android.widget.SeekBar
@@ -23,6 +25,7 @@ import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
+import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.tabs.TabLayout
 import com.google.common.util.concurrent.ListenableFuture
@@ -35,7 +38,8 @@ class MainActivity : AppCompatActivity() {
 
     private val preferenze by lazy { getSharedPreferences("impostazioni", MODE_PRIVATE) }
 
-    private lateinit var testoCartella: TextView
+    private lateinit var pulsanteCartella: Button
+    private var nomeCartella: String? = null
     private lateinit var testoConteggio: TextView
     private lateinit var testoInRiproduzione: TextView
     private lateinit var testoModalita: TextView
@@ -56,6 +60,8 @@ class MainActivity : AppCompatActivity() {
     /** Indirizzi dei brani esclusi (salvati sul telefono). */
     private var esclusi: MutableSet<String> = mutableSetOf()
     private var esclusioniAttive = true
+    /** Riproduzione casuale: il mescolamento lo facciamo noi, così l'ordine è sempre visibile e controllabile. */
+    private var casuale = false
     /** Ordine di riproduzione: per ogni riga della scheda "Ordine", la posizione nel lettore. */
     private var ordineCoda: List<Int> = emptyList()
 
@@ -78,10 +84,12 @@ class MainActivity : AppCompatActivity() {
         super.onCreate(savedInstanceState)
         setContentView(R.layout.activity_main)
 
-        title = getString(R.string.app_name)
+        val barraTitolo = findViewById<MaterialToolbar>(R.id.barraTitolo)
+        setSupportActionBar(barraTitolo)
+        supportActionBar?.title = getString(R.string.app_name)
         supportActionBar?.subtitle = getString(R.string.versione, BuildConfig.VERSION_NAME)
 
-        testoCartella = findViewById(R.id.testoCartella)
+        pulsanteCartella = findViewById(R.id.pulsanteCartella)
         testoConteggio = findViewById(R.id.testoConteggio)
         testoInRiproduzione = findViewById(R.id.testoInRiproduzione)
         testoModalita = findViewById(R.id.testoModalita)
@@ -98,6 +106,7 @@ class MainActivity : AppCompatActivity() {
         // Esclusioni salvate
         esclusi = (preferenze.getStringSet("esclusi", emptySet()) ?: emptySet()).toMutableSet()
         esclusioniAttive = preferenze.getBoolean("esclusioni_attive", true)
+        casuale = preferenze.getBoolean("casuale", false)
 
         // Elenco "Tutti i brani"
         adapterBrani = BraniAdapter(
@@ -138,7 +147,7 @@ class MainActivity : AppCompatActivity() {
         adapterBrani.impostaEsclusioni(esclusi, esclusioniAttive)
 
         // Pulsanti
-        findViewById<Button>(R.id.pulsanteCartella).setOnClickListener { sceltaCartella.launch(null) }
+        pulsanteCartella.setOnClickListener { sceltaCartella.launch(null) }
         findViewById<Button>(R.id.pulsanteInOrdine).setOnClickListener {
             val coda = branidaSuonare()
             if (coda.isNotEmpty()) suona(coda, 0, casuale = false)
@@ -178,6 +187,20 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    // Menu (⋮) in alto a destra: qui si cambia la cartella, operazione che si fa di rado.
+    override fun onCreateOptionsMenu(menu: Menu): Boolean {
+        menuInflater.inflate(R.menu.menu_principale, menu)
+        return true
+    }
+
+    override fun onOptionsItemSelected(item: MenuItem): Boolean {
+        if (item.itemId == R.id.menu_cartella) {
+            sceltaCartella.launch(null)
+            return true
+        }
+        return super.onOptionsItemSelected(item)
+    }
+
     override fun onStart() {
         super.onStart()
         val token = SessionToken(this, ComponentName(this, PlaybackService::class.java))
@@ -205,11 +228,7 @@ class MainActivity : AppCompatActivity() {
 
     private val ascoltatore = object : Player.Listener {
         override fun onEvents(player: Player, events: Player.Events) {
-            if (events.containsAny(
-                    Player.EVENT_TIMELINE_CHANGED,
-                    Player.EVENT_SHUFFLE_MODE_ENABLED_CHANGED
-                )
-            ) {
+            if (events.contains(Player.EVENT_TIMELINE_CHANGED)) {
                 aggiornaCoda()
             }
             aggiornaStato()
@@ -230,12 +249,10 @@ class MainActivity : AppCompatActivity() {
         contentResolver.persistedUriPermissions.any { it.uri == uri && it.isReadPermission }
 
     private fun mostraCartella(uri: Uri?) {
-        testoCartella.text = if (uri == null) {
-            getString(R.string.nessuna_cartella)
-        } else {
-            val nome = Uri.decode(uri.lastPathSegment ?: "").substringAfter(':')
-            getString(R.string.cartella_scelta, nome.ifBlank { "/" })
-        }
+        // Il pulsante grande serve solo la prima volta; poi la cartella si cambia dal menu.
+        pulsanteCartella.visibility = if (uri == null) View.VISIBLE else View.GONE
+        nomeCartella = uri?.let { Uri.decode(it.lastPathSegment ?: "").substringAfter(':').ifBlank { "/" } }
+        if (uri == null) testoConteggio.text = getString(R.string.nessuna_cartella)
     }
 
     private fun caricaBrani(uri: Uri) {
@@ -257,15 +274,17 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun aggiornaConteggio() {
+        val cartella = getString(R.string.cartella_scelta, nomeCartella ?: "")
         if (brani.isEmpty()) {
-            testoConteggio.text = getString(R.string.nessun_brano)
+            testoConteggio.text = getString(R.string.conteggio_cartella, cartella, getString(R.string.nessun_brano))
             return
         }
-        val base = resources.getQuantityString(R.plurals.brani_trovati, brani.size, brani.size)
+        var conteggio = resources.getQuantityString(R.plurals.brani_trovati, brani.size, brani.size)
         val numeroEsclusi = brani.count { it.uri.toString() in esclusi }
-        testoConteggio.text = if (numeroEsclusi > 0 && esclusioniAttive) {
-            getString(R.string.conteggio_esclusi, base, numeroEsclusi)
-        } else base
+        if (numeroEsclusi > 0 && esclusioniAttive) {
+            conteggio = getString(R.string.conteggio_esclusi, conteggio, numeroEsclusi)
+        }
+        testoConteggio.text = getString(R.string.conteggio_cartella, cartella, conteggio)
     }
 
     // ---------------- Esclusioni ----------------
@@ -286,7 +305,8 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Se la musica è già caricata nel lettore, toglie i brani appena esclusi
-     * e aggiunge quelli appena riammessi, senza interrompere il brano in corso
+     * e aggiunge in fondo alla coda quelli appena riammessi (mescolati tra loro
+     * se la riproduzione è casuale), senza interrompere il brano in corso
      * (a meno che sia proprio quello appena escluso).
      */
     private fun sincronizzaCoda() {
@@ -305,7 +325,8 @@ class MainActivity : AppCompatActivity() {
             val id = c.getMediaItemAt(i).mediaId
             if (id !in chiaviDesiderate) c.removeMediaItem(i) else presenti.add(id)
         }
-        val daAggiungere = desiderati.filter { it.uri.toString() !in presenti }
+        var daAggiungere = desiderati.filter { it.uri.toString() !in presenti }
+        if (casuale) daAggiungere = daAggiungere.shuffled()
         if (daAggiungere.isNotEmpty()) c.addMediaItems(daAggiungere.map { creaElemento(it) })
     }
 
@@ -323,11 +344,18 @@ class MainActivity : AppCompatActivity() {
             .setMediaMetadata(MediaMetadata.Builder().setTitle(brano.titolo).build())
             .build()
 
-    /** Carica la lista nel lettore e parte dal brano indicato. */
+    /**
+     * Carica la lista nel lettore e parte dal brano indicato.
+     * In casuale: il brano scelto per primo, poi tutti gli altri mescolati.
+     */
     private fun suona(coda: List<Brano>, posizione: Int, casuale: Boolean) {
         val c = controller ?: return
-        c.shuffleModeEnabled = casuale
-        c.setMediaItems(coda.map { creaElemento(it) }, posizione, 0L)
+        this.casuale = casuale
+        preferenze.edit().putBoolean("casuale", casuale).apply()
+        val primo = coda[posizione]
+        val ordine = if (casuale) listOf(primo) + (coda - primo).shuffled() else coda
+        c.shuffleModeEnabled = false
+        c.setMediaItems(ordine.map { creaElemento(it) }, if (casuale) 0 else posizione, 0L)
         c.prepare()
         c.play()
         // Mostriamo subito l'ordine scelto.
@@ -349,7 +377,7 @@ class MainActivity : AppCompatActivity() {
             c.play()
         } else {
             val coda = branidaSuonare()
-            suona(coda, coda.indexOf(brano).coerceAtLeast(0), casuale = c.shuffleModeEnabled)
+            suona(coda, coda.indexOf(brano).coerceAtLeast(0), casuale = casuale)
         }
     }
 
@@ -387,13 +415,8 @@ class MainActivity : AppCompatActivity() {
             mostraScheda()
             return
         }
-        val casuale = c.shuffleModeEnabled
-        val indici = mutableListOf<Int>()
-        var i = timeline.getFirstWindowIndex(casuale)
-        while (i != C.INDEX_UNSET && indici.size < timeline.windowCount) {
-            indici.add(i)
-            i = timeline.getNextWindowIndex(i, Player.REPEAT_MODE_OFF, casuale)
-        }
+        // L'ordine della coda è quello della lista nel lettore (il mescolamento lo facciamo noi).
+        val indici = (0 until c.mediaItemCount).toList()
         ordineCoda = indici
         adapterCoda.impostaBrani(indici.map { idx ->
             val elemento = c.getMediaItemAt(idx)
@@ -410,7 +433,7 @@ class MainActivity : AppCompatActivity() {
             ?: getString(R.string.niente_in_riproduzione)
         pulsantePlay.text = getString(if (c?.isPlaying == true) R.string.pausa else R.string.play)
         testoModalita.text = getString(
-            if (c?.shuffleModeEnabled == true) R.string.modalita_casuale else R.string.modalita_in_ordine
+            if (casuale) R.string.modalita_casuale else R.string.modalita_in_ordine
         )
         testoModalita.visibility = if (attuale == null) View.GONE else View.VISIBLE
         adapterBrani.impostaInRiproduzione(attuale?.mediaId)

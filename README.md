@@ -21,3 +21,7 @@ Il link porta sempre all'ultima versione. Ogni modifica al codice crea da sola u
   - `LettoreCartella.kt` ricerca dei file audio nella cartella
   - `BraniAdapter.kt` elenco dei brani
 - `app/firma-debug.jks` è una chiave di firma di prova, salvata apposta nel repository così ogni nuova versione si installa sopra la precedente.
+
+## Caratteri e stile
+
+Stile Art Déco / epoca swing (oro, bordeaux, nero caldo). Caratteri inclusi in `app/src/main/res/font/`: Limelight e Josefin Sans, da Google Fonts, con licenza SIL Open Font License (uso libero, anche dentro le app).

@@ -7,6 +7,7 @@ import android.view.View
 import android.view.ViewGroup
 import android.widget.CheckBox
 import android.widget.TextView
+import androidx.core.content.ContextCompat
 import androidx.recyclerview.widget.RecyclerView
 
 /**
@@ -67,7 +68,10 @@ class BraniAdapter(
         holder.numero.text = "${position + 1}."
 
         holder.titolo.text = if (attivo) "♪ ${brano.titolo}" else brano.titolo
-        holder.titolo.setTypeface(null, if (attivo) Typeface.BOLD else Typeface.NORMAL)
+        holder.titolo.setTypeface(holder.titolo.typeface, if (attivo) Typeface.BOLD else Typeface.NORMAL)
+        val colore = if (attivo) R.color.oro else R.color.crema
+        holder.titolo.setTextColor(ContextCompat.getColor(holder.itemView.context, colore))
+        holder.numero.setTextColor(ContextCompat.getColor(holder.itemView.context, if (attivo) R.color.oro else R.color.crema_attenuato))
         // Brano escluso: barrato e più chiaro (solo se la lista esclusioni è attiva).
         val barrato = !modalitaCoda && escluso && esclusioniAttive
         holder.titolo.paintFlags = if (barrato) {

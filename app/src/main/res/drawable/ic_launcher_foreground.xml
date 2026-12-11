@@ -1,15 +1,16 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- Icona: disco in vinile dorato con raggiera Art Déco -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <group
-        android:translateX="30"
-        android:translateY="30">
-        <path
-            android:fillColor="#FFFFFF"
-            android:pathData="M18,3v12.55C17.1,15.04 16.08,14.75 15,14.75c-3.31,0 -6,2.69 -6,6s2.69,6 6,6 6,-2.69 6,-6V9h6V3h-9z"
-            android:scaleX="1" />
-    </group>
+    <path android:fillColor="#D4A84B" android:pathData="M78.98,53.04 L85.00,54.00 L78.98,54.96 Z M77.45,62.67 L79.87,64.72 L76.71,64.45 Z M72.34,70.99 L75.92,75.92 L70.99,72.34 Z M64.45,76.71 L64.72,79.87 L62.67,77.45 Z M54.96,78.98 L54.00,85.00 L53.04,78.98 Z M45.33,77.45 L43.28,79.87 L43.55,76.71 Z M37.01,72.34 L32.08,75.92 L35.66,70.99 Z M31.29,64.45 L28.13,64.72 L30.55,62.67 Z M29.02,54.96 L23.00,54.00 L29.02,53.04 Z M30.55,45.33 L28.13,43.28 L31.29,43.55 Z M35.66,37.01 L32.08,32.08 L37.01,35.66 Z M43.55,31.29 L43.28,28.13 L45.33,30.55 Z M53.04,29.02 L54.00,23.00 L54.96,29.02 Z M62.67,30.55 L64.72,28.13 L64.45,31.29 Z M70.99,35.66 L75.92,32.08 L72.34,37.01 Z M76.71,43.55 L79.87,43.28 L77.45,45.33 Z" />
+    <path android:fillColor="#D4A84B" android:pathData="M32.00,54.00 a22.00,22.00 0 1,0 44.00,0 a22.00,22.00 0 1,0 -44.00,0 Z" />
+    <path android:strokeColor="#14100C" android:strokeWidth="0.8" android:pathData="M35.00,54.00 a19.00,19.00 0 1,0 38.00,0 a19.00,19.00 0 1,0 -38.00,0 Z" />
+    <path android:strokeColor="#14100C" android:strokeWidth="0.8" android:pathData="M38.00,54.00 a16.00,16.00 0 1,0 32.00,0 a16.00,16.00 0 1,0 -32.00,0 Z" />
+    <path android:strokeColor="#14100C" android:strokeWidth="0.8" android:pathData="M41.00,54.00 a13.00,13.00 0 1,0 26.00,0 a13.00,13.00 0 1,0 -26.00,0 Z" />
+    <path android:fillColor="#8E2C3A" android:pathData="M45.50,54.00 a8.50,8.50 0 1,0 17.00,0 a8.50,8.50 0 1,0 -17.00,0 Z" />
+    <path android:strokeColor="#F0D58C" android:strokeWidth="0.6" android:pathData="M47.00,54.00 a7.00,7.00 0 1,0 14.00,0 a7.00,7.00 0 1,0 -14.00,0 Z" />
+    <path android:fillColor="#14100C" android:pathData="M52.40,54.00 a1.60,1.60 0 1,0 3.20,0 a1.60,1.60 0 1,0 -3.20,0 Z" />
 </vector>

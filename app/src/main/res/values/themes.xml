@@ -1,4 +1,91 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <style name="Theme.DjVirtuale" parent="Theme.Material3.DayNight" />
+    <!-- Tema scuro e caldo, oro e bordeaux, ispirato all'Art Déco e all'epoca swing -->
+    <style name="Theme.DjVirtuale" parent="Theme.Material3.Dark.NoActionBar">
+        <item name="colorPrimary">@color/oro</item>
+        <item name="colorOnPrimary">@color/nero_caldo</item>
+        <item name="colorPrimaryContainer">@color/oro_scuro</item>
+        <item name="colorOnPrimaryContainer">@color/crema</item>
+        <item name="colorSecondary">@color/bordeaux</item>
+        <item name="colorOnSecondary">@color/crema</item>
+        <item name="colorSecondaryContainer">@color/bordeaux_scuro</item>
+        <item name="colorOnSecondaryContainer">@color/crema</item>
+        <item name="colorTertiary">@color/oro_chiaro</item>
+        <item name="android:colorBackground">@color/nero_caldo</item>
+        <item name="colorOnBackground">@color/crema</item>
+        <item name="colorSurface">@color/nero_caldo</item>
+        <item name="colorOnSurface">@color/crema</item>
+        <item name="colorSurfaceContainer">@color/superficie</item>
+        <item name="colorSurfaceContainerHigh">@color/superficie_alta</item>
+        <item name="colorOnSurfaceVariant">@color/crema_attenuato</item>
+        <item name="colorOutline">@color/oro_scuro</item>
+        <item name="colorOutlineVariant">@color/oro_scuro</item>
+        <item name="android:statusBarColor">@color/nero_caldo</item>
+        <item name="android:navigationBarColor">@color/nero_caldo</item>
+
+        <item name="android:fontFamily">@font/josefin_sans</item>
+        <item name="fontFamily">@font/josefin_sans</item>
+        <item name="textAppearanceBodySmall">@style/Testo.Piccolo</item>
+        <item name="textAppearanceBodyMedium">@style/Testo.Medio</item>
+        <item name="textAppearanceBodyLarge">@style/Testo.Grande</item>
+        <item name="textAppearanceTitleMedium">@style/Testo.Titolo</item>
+        <item name="textAppearanceTitleSmall">@style/Testo.Scheda</item>
+        <item name="textAppearanceLabelLarge">@style/Testo.Pulsante</item>
+
+        <!-- Angoli "tagliati" in stile Déco su pulsanti e riquadri -->
+        <item name="shapeAppearanceSmallComponent">@style/Forma.Deco</item>
+        <item name="shapeAppearanceCornerSmall">@style/Forma.Deco</item>
+        <item name="shapeAppearanceCornerExtraLarge">@style/Forma.Deco</item>
+        <item name="shapeAppearanceCornerFull">@style/Forma.Deco</item>
+    </style>
+
+    <style name="Forma.Deco" parent="">
+        <item name="cornerFamily">cut</item>
+        <item name="cornerSize">8dp</item>
+    </style>
+
+    <style name="Testo.Piccolo" parent="TextAppearance.Material3.BodySmall">
+        <item name="fontFamily">@font/josefin_sans</item>
+        <item name="android:fontFamily">@font/josefin_sans</item>
+        <item name="android:textColor">@color/crema_attenuato</item>
+    </style>
+    <style name="Testo.Medio" parent="TextAppearance.Material3.BodyMedium">
+        <item name="fontFamily">@font/josefin_sans</item>
+        <item name="android:fontFamily">@font/josefin_sans</item>
+    </style>
+    <style name="Testo.Grande" parent="TextAppearance.Material3.BodyLarge">
+        <item name="fontFamily">@font/josefin_sans</item>
+        <item name="android:fontFamily">@font/josefin_sans</item>
+    </style>
+    <style name="Testo.Titolo" parent="TextAppearance.Material3.TitleMedium">
+        <item name="fontFamily">@font/josefin_sans_semibold</item>
+        <item name="android:fontFamily">@font/josefin_sans_semibold</item>
+        <item name="android:textColor">@color/oro_chiaro</item>
+    </style>
+    <style name="Testo.Scheda" parent="TextAppearance.Material3.TitleSmall">
+        <item name="fontFamily">@font/josefin_sans_semibold</item>
+        <item name="android:fontFamily">@font/josefin_sans_semibold</item>
+        <item name="android:letterSpacing">0.08</item>
+        <item name="textAllCaps">true</item>
+    </style>
+    <style name="Testo.Pulsante" parent="TextAppearance.Material3.LabelLarge">
+        <item name="fontFamily">@font/josefin_sans_semibold</item>
+        <item name="android:fontFamily">@font/josefin_sans_semibold</item>
+        <item name="android:letterSpacing">0.1</item>
+        <item name="android:textSize">15sp</item>
+    </style>
+    <!-- Titolo dell'app nella barra in alto: carattere Art Déco -->
+    <style name="Testo.TitoloApp" parent="TextAppearance.Material3.TitleLarge">
+        <item name="fontFamily">@font/limelight</item>
+        <item name="android:fontFamily">@font/limelight</item>
+        <item name="android:textColor">@color/oro</item>
+        <item name="android:textSize">26sp</item>
+        <item name="android:letterSpacing">0.05</item>
+    </style>
+    <style name="Testo.SottotitoloApp" parent="TextAppearance.Material3.LabelSmall">
+        <item name="fontFamily">@font/josefin_sans</item>
+        <item name="android:fontFamily">@font/josefin_sans</item>
+        <item name="android:textColor">@color/crema_attenuato</item>
+        <item name="android:letterSpacing">0.15</item>
+    </style>
 </resources>

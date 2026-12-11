@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Riquadro del lettore: fondo scuro con doppia riga dorata in alto, in stile Déco -->
+<layer-list xmlns:android="http://schemas.android.com/apk/res/android">
+    <item>
+        <shape android:shape="rectangle">
+            <solid android:color="@color/superficie" />
+        </shape>
+    </item>
+    <item android:height="2dp" android:gravity="top">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/oro" />
+        </shape>
+    </item>
+    <item android:height="1dp" android:gravity="top" android:top="5dp">
+        <shape android:shape="rectangle">
+            <solid android:color="@color/oro_scuro" />
+        </shape>
+    </item>
+</layer-list>

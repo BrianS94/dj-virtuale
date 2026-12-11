@@ -1,170 +1,207 @@
 <?xml version="1.0" encoding="utf-8"?>
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
+    android:background="@color/nero_caldo"
     android:fitsSystemWindows="true"
-    android:orientation="vertical"
-    android:paddingHorizontal="16dp"
-    android:paddingTop="8dp"
-    android:paddingBottom="12dp">
+    android:orientation="vertical">
 
-    <!-- Cartella -->
-    <Button
-        android:id="@+id/pulsanteCartella"
+    <!-- Barra in alto con il titolo in carattere Art Déco e il menu (⋮) -->
+    <com.google.android.material.appbar.MaterialToolbar
+        android:id="@+id/barraTitolo"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:text="@string/scegli_cartella" />
+        android:minHeight="64dp"
+        app:subtitleTextAppearance="@style/Testo.SottotitoloApp"
+        app:titleTextAppearance="@style/Testo.TitoloApp" />
 
-    <TextView
-        android:id="@+id/testoCartella"
+    <View
         android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textAppearance="?attr/textAppearanceBodyMedium" />
+        android:layout_height="6dp"
+        android:layout_marginHorizontal="16dp"
+        android:background="@drawable/riga_deco" />
 
-    <TextView
-        android:id="@+id/testoConteggio"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textAppearance="?attr/textAppearanceBodySmall" />
-
-    <!-- Avvio della riproduzione -->
     <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:orientation="horizontal">
-
-        <Button
-            android:id="@+id/pulsanteInOrdine"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginEnd="4dp"
-            android:layout_weight="1"
-            android:text="@string/in_ordine" />
-
-        <Button
-            android:id="@+id/pulsanteCasuale"
-            style="@style/Widget.Material3.Button.TonalButton"
-            android:layout_width="0dp"
-            android:layout_height="wrap_content"
-            android:layout_marginStart="4dp"
-            android:layout_weight="1"
-            android:text="@string/casuale" />
-    </LinearLayout>
-
-    <!-- Interruttore generale delle esclusioni -->
-    <com.google.android.material.materialswitch.MaterialSwitch
-        android:id="@+id/interruttoreEsclusioni"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:text="@string/usa_esclusioni" />
-
-    <!-- Schede: tutti i brani / ordine di riproduzione -->
-    <com.google.android.material.tabs.TabLayout
-        android:id="@+id/schede"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content" />
-
-    <TextView
-        android:id="@+id/testoSuggerimento"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp"
-        android:textAppearance="?attr/textAppearanceBodySmall" />
-
-    <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_weight="1">
+        android:layout_weight="1"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="8dp">
 
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/elencoBrani"
+        <!-- Visibile solo finché non è stata scelta una cartella -->
+        <Button
+            android:id="@+id/pulsanteCartella"
             android:layout_width="match_parent"
-            android:layout_height="match_parent" />
-
-        <androidx.recyclerview.widget.RecyclerView
-            android:id="@+id/elencoCoda"
-            android:layout_width="match_parent"
-            android:layout_height="match_parent"
-            android:visibility="gone" />
-    </FrameLayout>
-
-    <!-- Lettore, sempre visibile in basso -->
-    <com.google.android.material.divider.MaterialDivider
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginBottom="8dp" />
-
-    <TextView
-        android:id="@+id/testoInRiproduzione"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:ellipsize="end"
-        android:maxLines="1"
-        android:textAppearance="?attr/textAppearanceTitleMedium" />
-
-    <TextView
-        android:id="@+id/testoModalita"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:textAppearance="?attr/textAppearanceBodySmall" />
-
-    <SeekBar
-        android:id="@+id/barraAvanzamento"
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:layout_marginTop="4dp" />
-
-    <LinearLayout
-        android:layout_width="match_parent"
-        android:layout_height="wrap_content"
-        android:orientation="horizontal"
-        android:paddingHorizontal="16dp">
+            android:layout_height="wrap_content"
+            android:text="@string/scegli_cartella" />
 
         <TextView
-            android:id="@+id/testoTempo"
-            android:layout_width="0dp"
+            android:id="@+id/testoConteggio"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="0:00"
             android:textAppearance="?attr/textAppearanceBodySmall" />
 
-        <TextView
-            android:id="@+id/testoDurata"
-            android:layout_width="wrap_content"
+        <LinearLayout
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:text="0:00"
+            android:layout_marginTop="6dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/pulsanteInOrdine"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginEnd="6dp"
+                android:layout_weight="1"
+                android:text="@string/in_ordine"
+                app:strokeColor="@color/oro" />
+
+            <Button
+                android:id="@+id/pulsanteCasuale"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:layout_weight="1"
+                android:text="@string/casuale"
+                app:strokeColor="@color/oro" />
+        </LinearLayout>
+
+        <com.google.android.material.materialswitch.MaterialSwitch
+            android:id="@+id/interruttoreEsclusioni"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:text="@string/usa_esclusioni"
+            android:textAppearance="?attr/textAppearanceBodyLarge" />
+
+        <com.google.android.material.tabs.TabLayout
+            android:id="@+id/schede"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:background="@android:color/transparent"
+            app:tabIndicatorColor="@color/oro"
+            app:tabSelectedTextColor="@color/oro"
+            app:tabTextColor="@color/crema_attenuato" />
+
+        <TextView
+            android:id="@+id/testoSuggerimento"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="6dp"
             android:textAppearance="?attr/textAppearanceBodySmall" />
+
+        <FrameLayout
+            android:layout_width="match_parent"
+            android:layout_height="0dp"
+            android:layout_weight="1">
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/elencoBrani"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent" />
+
+            <androidx.recyclerview.widget.RecyclerView
+                android:id="@+id/elencoCoda"
+                android:layout_width="match_parent"
+                android:layout_height="match_parent"
+                android:visibility="gone" />
+        </FrameLayout>
     </LinearLayout>
 
+    <!-- Lettore, sempre visibile in basso -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:orientation="horizontal">
+        android:background="@drawable/sfondo_lettore"
+        android:orientation="vertical"
+        android:paddingHorizontal="16dp"
+        android:paddingTop="14dp"
+        android:paddingBottom="12dp">
 
-        <Button
-            android:id="@+id/pulsantePrecedente"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
+        <TextView
+            android:id="@+id/testoInRiproduzione"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/precedente" />
+            android:ellipsize="end"
+            android:gravity="center"
+            android:maxLines="1"
+            android:textAppearance="?attr/textAppearanceTitleMedium" />
 
-        <Button
-            android:id="@+id/pulsantePlay"
-            android:layout_width="0dp"
+        <TextView
+            android:id="@+id/testoModalita"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginHorizontal="8dp"
-            android:layout_weight="1"
-            android:text="@string/play" />
+            android:gravity="center"
+            android:textAppearance="?attr/textAppearanceBodySmall" />
 
-        <Button
-            android:id="@+id/pulsanteSuccessivo"
-            style="@style/Widget.Material3.Button.OutlinedButton"
-            android:layout_width="0dp"
+        <SeekBar
+            android:id="@+id/barraAvanzamento"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
-            android:text="@string/successivo" />
+            android:layout_marginTop="6dp"
+            android:progressBackgroundTint="@color/oro_scuro"
+            android:progressTint="@color/oro"
+            android:thumbTint="@color/oro_chiaro" />
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="horizontal"
+            android:paddingHorizontal="16dp">
+
+            <TextView
+                android:id="@+id/testoTempo"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="0:00"
+                android:textAppearance="?attr/textAppearanceBodySmall" />
+
+            <TextView
+                android:id="@+id/testoDurata"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:text="0:00"
+                android:textAppearance="?attr/textAppearanceBodySmall" />
+        </LinearLayout>
+
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="4dp"
+            android:orientation="horizontal">
+
+            <Button
+                android:id="@+id/pulsantePrecedente"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/precedente"
+                android:textSize="20sp"
+                app:strokeColor="@color/oro_scuro" />
+
+            <Button
+                android:id="@+id/pulsantePlay"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_marginHorizontal="10dp"
+                android:layout_weight="1.3"
+                android:text="@string/play"
+                android:textSize="20sp" />
+
+            <Button
+                android:id="@+id/pulsanteSuccessivo"
+                style="@style/Widget.Material3.Button.OutlinedButton"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/successivo"
+                android:textSize="20sp"
+                app:strokeColor="@color/oro_scuro" />
+        </LinearLayout>
     </LinearLayout>
 </LinearLayout>

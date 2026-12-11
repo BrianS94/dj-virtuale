@@ -1,4 +1,15 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="sfondo_icona">#1E1B4B</color>
+    <!-- Tavolozza Art Déco: sala da ballo anni '30-'40 -->
+    <color name="oro">#D4A84B</color>
+    <color name="oro_chiaro">#F0D58C</color>
+    <color name="oro_scuro">#8C6A24</color>
+    <color name="bordeaux">#8E2C3A</color>
+    <color name="bordeaux_scuro">#4A1620</color>
+    <color name="crema">#F3E6C8</color>
+    <color name="crema_attenuato">#BFAF8E</color>
+    <color name="nero_caldo">#14100C</color>
+    <color name="superficie">#1F1812</color>
+    <color name="superficie_alta">#2A2119</color>
+    <color name="sfondo_icona">#14100C</color>
 </resources>
