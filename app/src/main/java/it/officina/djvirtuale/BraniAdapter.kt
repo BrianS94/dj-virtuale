@@ -89,6 +89,8 @@ class BraniAdapter(
         holder.titolo.text = if (attivo) "♪ ${brano.titolo}" else brano.titolo
         holder.titolo.setTypeface(holder.carattereBase, if (attivo) Typeface.BOLD else Typeface.NORMAL)
         val contesto = holder.itemView.context
+        // Riga del brano in corso: fondo leggermente dorato, oltre al testo in oro.
+        holder.itemView.setBackgroundColor(if (attivo) ContextCompat.getColor(contesto, R.color.riga_attiva) else 0)
         holder.titolo.setTextColor(ContextCompat.getColor(contesto, if (attivo) R.color.oro else R.color.crema))
         holder.numero.setTextColor(ContextCompat.getColor(contesto, if (attivo) R.color.oro else R.color.crema_attenuato))
         // Brano escluso: barrato e più chiaro (solo se la lista esclusioni è attiva).
@@ -98,7 +100,7 @@ class BraniAdapter(
         } else {
             holder.titolo.paintFlags and Paint.STRIKE_THRU_TEXT_FLAG.inv()
         }
-        holder.titolo.alpha = if (!modalitaCoda && escluso) 0.5f else 1f
+        holder.titolo.alpha = if (!modalitaCoda && escluso) 0.45f else 1f
 
         holder.escludi.visibility = if (modalitaCoda) View.GONE else View.VISIBLE
         holder.escludi.setOnCheckedChangeListener(null)

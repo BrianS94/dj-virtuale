@@ -151,7 +151,7 @@
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
             android:layout_marginTop="6dp"
-            android:progressBackgroundTint="@color/oro_scuro"
+            android:progressBackgroundTint="@color/crema_attenuato"
             android:progressTint="@color/oro"
             android:thumbTint="@color/oro_chiaro" />
 
@@ -191,7 +191,7 @@
                 android:layout_weight="1"
                 android:text="@string/precedente"
                 android:textSize="20sp"
-                app:strokeColor="@color/oro_scuro" />
+                app:strokeColor="@color/crema_attenuato" />
 
             <Button
                 android:id="@+id/pulsantePlay"
@@ -210,7 +210,7 @@
                 android:layout_weight="1"
                 android:text="@string/successivo"
                 android:textSize="20sp"
-                app:strokeColor="@color/oro_scuro" />
+                app:strokeColor="@color/crema_attenuato" />
         </LinearLayout>
     </LinearLayout>
 </LinearLayout>

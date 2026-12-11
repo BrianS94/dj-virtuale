@@ -30,6 +30,7 @@ import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
 import com.google.android.material.dialog.MaterialAlertDialogBuilder
+import com.google.android.material.divider.MaterialDividerItemDecoration
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.tabs.TabLayout
 import com.google.common.util.concurrent.ListenableFuture
@@ -130,6 +131,16 @@ class MainActivity : AppCompatActivity() {
         )
         elencoCoda.layoutManager = LinearLayoutManager(this)
         elencoCoda.adapter = adapterCoda
+
+        // Sottili linee di separazione tra le righe, per leggere meglio gli elenchi.
+        for (elenco in listOf(elencoBrani, elencoCoda)) {
+            elenco.addItemDecoration(
+                MaterialDividerItemDecoration(this, LinearLayoutManager.VERTICAL).apply {
+                    dividerColor = ContextCompat.getColor(this@MainActivity, R.color.separatore)
+                    isLastItemDecorated = false
+                }
+            )
+        }
 
         // Schede
         schede.addTab(schede.newTab().setText(R.string.scheda_brani))

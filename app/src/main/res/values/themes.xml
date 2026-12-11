@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <!-- Tema scuro e caldo, oro e bordeaux, ispirato all'Art Déco e all'epoca swing -->
+    <!-- Tema scuro Art Déco: testi chiari e grandi per la leggibilità, oro per gli accenti, Limelight solo per il titolo -->
     <style name="Theme.DjVirtuale" parent="Theme.Material3.Dark.NoActionBar">
         <item name="colorPrimary">@color/oro</item>
         <item name="colorOnPrimary">@color/nero_caldo</item>
@@ -23,8 +23,6 @@
         <item name="android:statusBarColor">@color/nero_caldo</item>
         <item name="android:navigationBarColor">@color/nero_caldo</item>
 
-        <item name="android:fontFamily">@font/josefin_sans</item>
-        <item name="fontFamily">@font/josefin_sans</item>
         <item name="textAppearanceBodySmall">@style/Testo.Piccolo</item>
         <item name="textAppearanceBodyMedium">@style/Testo.Medio</item>
         <item name="textAppearanceBodyLarge">@style/Testo.Grande</item>
@@ -51,21 +49,27 @@
     </style>
 
     <style name="Testo.Piccolo" parent="TextAppearance.Material3.BodySmall">
-        <item name="fontFamily">@font/josefin_sans</item>
-        <item name="android:fontFamily">@font/josefin_sans</item>
+        <item name="fontFamily">sans-serif</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">13sp</item>
         <item name="android:textColor">@color/crema_attenuato</item>
     </style>
     <style name="Testo.Medio" parent="TextAppearance.Material3.BodyMedium">
-        <item name="fontFamily">@font/josefin_sans</item>
-        <item name="android:fontFamily">@font/josefin_sans</item>
+        <item name="fontFamily">sans-serif</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">15sp</item>
+        <item name="android:textColor">@color/crema</item>
     </style>
     <style name="Testo.Grande" parent="TextAppearance.Material3.BodyLarge">
-        <item name="fontFamily">@font/josefin_sans</item>
-        <item name="android:fontFamily">@font/josefin_sans</item>
+        <item name="fontFamily">sans-serif</item>
+        <item name="android:fontFamily">sans-serif</item>
+        <item name="android:textSize">17sp</item>
+        <item name="android:textColor">@color/crema</item>
     </style>
     <style name="Testo.Titolo" parent="TextAppearance.Material3.TitleMedium">
-        <item name="fontFamily">@font/josefin_sans_semibold</item>
-        <item name="android:fontFamily">@font/josefin_sans_semibold</item>
+        <item name="fontFamily">sans-serif-medium</item>
+        <item name="android:fontFamily">sans-serif-medium</item>
+        <item name="android:textSize">19sp</item>
         <item name="android:textColor">@color/oro_chiaro</item>
     </style>
     <style name="Testo.Scheda" parent="TextAppearance.Material3.TitleSmall">
@@ -92,6 +96,6 @@
         <item name="fontFamily">@font/josefin_sans</item>
         <item name="android:fontFamily">@font/josefin_sans</item>
         <item name="android:textColor">@color/crema_attenuato</item>
-        <item name="android:letterSpacing">0.15</item>
+        <item name="android:letterSpacing">0.12</item>
     </style>
 </resources>
