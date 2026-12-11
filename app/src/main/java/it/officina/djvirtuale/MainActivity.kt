@@ -249,6 +249,9 @@ class MainActivity : AppCompatActivity() {
             R.id.menu_copia_elenco -> copiaElenco()
             R.id.menu_rinomina -> chiediRinomina()
             R.id.menu_gestore -> controllaGestore()
+            R.id.menu_ultimo_comando -> avviso(
+                preferenze.getString(LettoreComandi.CHIAVE, null) ?: getString(R.string.nessun_comando), lungo = true
+            )
             R.id.menu_volume -> {
                 item.isChecked = !item.isChecked
                 Volume.impostazioni(this).edit().putBoolean(Volume.CHIAVE_ATTIVO, item.isChecked).apply()

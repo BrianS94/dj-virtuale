@@ -63,7 +63,8 @@ class PlaybackService : MediaSessionService() {
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT
         )
 
-        sessione = MediaSession.Builder(this, lettore)
+        // I comandi esterni (auto, cuffie, notifica) passano da LettoreComandi.
+        sessione = MediaSession.Builder(this, LettoreComandi(this, lettore))
             .setSessionActivity(apriApp)
             .setCallback(object : MediaSession.Callback {
                 // I brani arrivano dall'app con il loro indirizzo nel "mediaId":

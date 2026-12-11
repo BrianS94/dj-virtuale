@@ -25,6 +25,10 @@
         android:title="@string/rinomina_titolo"
         app:showAsAction="never" />
     <item
+        android:id="@+id/menu_ultimo_comando"
+        android:title="@string/ultimo_comando"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_cartella"
         android:title="@string/cambia_cartella"
         app:showAsAction="never" />
