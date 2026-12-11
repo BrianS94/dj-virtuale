@@ -30,6 +30,8 @@ class BraniAdapter(
     class Riga(view: View) : RecyclerView.ViewHolder(view) {
         val numero: TextView = view.findViewById(R.id.numeroBrano)
         val titolo: TextView = view.findViewById(R.id.titoloBrano)
+        // Carattere di partenza, per poter tornare dal grassetto al normale quando la riga viene riusata.
+        val carattereBase: Typeface? = titolo.typeface
         val escludi: CheckBox = view.findViewById(R.id.escludiBrano)
     }
 
@@ -68,10 +70,10 @@ class BraniAdapter(
         holder.numero.text = "${position + 1}."
 
         holder.titolo.text = if (attivo) "♪ ${brano.titolo}" else brano.titolo
-        holder.titolo.setTypeface(holder.titolo.typeface, if (attivo) Typeface.BOLD else Typeface.NORMAL)
-        val colore = if (attivo) R.color.oro else R.color.crema
-        holder.titolo.setTextColor(ContextCompat.getColor(holder.itemView.context, colore))
-        holder.numero.setTextColor(ContextCompat.getColor(holder.itemView.context, if (attivo) R.color.oro else R.color.crema_attenuato))
+        holder.titolo.setTypeface(holder.carattereBase, if (attivo) Typeface.BOLD else Typeface.NORMAL)
+        val contesto = holder.itemView.context
+        holder.titolo.setTextColor(ContextCompat.getColor(contesto, if (attivo) R.color.oro else R.color.crema))
+        holder.numero.setTextColor(ContextCompat.getColor(contesto, if (attivo) R.color.oro else R.color.crema_attenuato))
         // Brano escluso: barrato e più chiaro (solo se la lista esclusioni è attiva).
         val barrato = !modalitaCoda && escluso && esclusioniAttive
         holder.titolo.paintFlags = if (barrato) {
