@@ -51,7 +51,7 @@
 
             <Button
                 android:id="@+id/pulsanteInOrdine"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                style="@style/Pulsante.Deco.Bordo"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginEnd="6dp"
@@ -61,7 +61,7 @@
 
             <Button
                 android:id="@+id/pulsanteCasuale"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                style="@style/Pulsante.Deco.Bordo"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_marginStart="6dp"
@@ -176,7 +176,7 @@
 
             <Button
                 android:id="@+id/pulsantePrecedente"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                style="@style/Pulsante.Deco.Bordo"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
@@ -195,7 +195,7 @@
 
             <Button
                 android:id="@+id/pulsanteSuccessivo"
-                style="@style/Widget.Material3.Button.OutlinedButton"
+                style="@style/Pulsante.Deco.Bordo"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"

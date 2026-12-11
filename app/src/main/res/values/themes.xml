@@ -34,9 +34,15 @@
 
         <!-- Angoli "tagliati" in stile Déco su pulsanti e riquadri -->
         <item name="shapeAppearanceSmallComponent">@style/Forma.Deco</item>
-        <item name="shapeAppearanceCornerSmall">@style/Forma.Deco</item>
-        <item name="shapeAppearanceCornerExtraLarge">@style/Forma.Deco</item>
-        <item name="shapeAppearanceCornerFull">@style/Forma.Deco</item>
+        <item name="materialButtonStyle">@style/Pulsante.Deco</item>
+        <item name="materialButtonOutlinedStyle">@style/Pulsante.Deco.Bordo</item>
+    </style>
+
+    <style name="Pulsante.Deco" parent="Widget.Material3.Button">
+        <item name="shapeAppearance">@style/Forma.Deco</item>
+    </style>
+    <style name="Pulsante.Deco.Bordo" parent="Widget.Material3.Button.OutlinedButton">
+        <item name="shapeAppearance">@style/Forma.Deco</item>
     </style>
 
     <style name="Forma.Deco" parent="">
