@@ -355,14 +355,14 @@ class MainActivity : AppCompatActivity() {
         if (gestoreInCorso) return
         gestoreInCorso = true
         mostraScheda()
-        val titoliLocali = brani.map { Gestore.normalizza(it.titolo) }.toSet()
+        val titoliLocali = brani.map { Gestore.chiave(it.titolo) }.toSet()
         lifecycleScope.launch {
             val approvate = withContext(Dispatchers.IO) { Gestore.leggiApprovate() }
             gestoreInCorso = false
             if (approvate == null) {
                 daScaricare = null
             } else {
-                val (presenti, mancanti) = approvate.partition { Gestore.normalizza(it.titolo) in titoliLocali }
+                val (presenti, mancanti) = approvate.partition { Gestore.chiave(it.titolo) in titoliLocali }
                 daScaricare = mancanti
                 launch(Dispatchers.IO) { Gestore.segnalaSulTelefono(presenti.map { it.titolo }) }
             }

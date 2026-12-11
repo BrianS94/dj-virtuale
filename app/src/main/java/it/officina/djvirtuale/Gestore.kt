@@ -4,6 +4,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
+import java.text.Normalizer
 
 /**
  * Collegamento con il gestore delle richieste (foglio Google "playlist-hangar" + Apps Script).
@@ -40,13 +41,19 @@ object Gestore {
         false
     }
 
-    /** Stessa regola del foglio per confrontare i titoli. */
-    fun normalizza(titolo: String): String = titolo
-        .replace('’', '\'').replace('‘', '\'')
-        .replace('？', '?')
-        .replace(Regex("\\s+"), " ")
-        .trim()
-        .lowercase()
+    /**
+     * Chiave per confrontare due titoli (stessa regola dello script del foglio): senza parentesi,
+     * solo lettere e numeri, e senza badare all'ordine "Canzone - Artista" / "Artista - Canzone".
+     */
+    fun chiave(titolo: String): String = titolo
+        .replace(Regex("\\s*[(\\[][^)\\]]*[)\\]]"), "")
+        .split(Regex("\\s+-\\s+"))
+        .map { parte ->
+            Normalizer.normalize(parte.lowercase(), Normalizer.Form.NFD).replace(Regex("[^a-z0-9]"), "")
+        }
+        .filter { it.isNotEmpty() }
+        .sorted()
+        .joinToString("|")
 
     /** GET (corpo nullo) o POST JSON; Google risponde con un rinvio che seguiamo a mano. */
     private fun chiama(indirizzo: String, corpo: String?): String {

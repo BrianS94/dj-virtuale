@@ -1,42 +1,120 @@
 // ============================================================
 // GESTORE RICHIESTE + DJ VIRTUALE — Google Apps Script
-// Va incollato al posto del vecchio codice in:
-// Foglio Google → Estensioni → Apps Script (sostituisci tutto).
+// Va incollato AL POSTO del vecchio codice in:
+// Foglio "Lista canzoni lindy" → Estensioni → Apps Script (sostituisci tutto).
 //
 // Cosa fa:
 // 1. Il sito (playlist-hangar) aggiunge le richieste nella scheda "Da approvare".
-// 2. Spunti la casella "Approva" → la riga passa da sola nella scheda "Approvate",
-//    con un titolo suggerito, e ti arriva un'email con i link per cercarla.
-//    (Funziona anche se sposti la riga a mano con taglia/incolla.)
+// 2. Spunti la casella "Approva" (colonna E) → la riga passa da sola in "Approvate",
+//    con il nome file suggerito "Canzone - Artista", e ti arriva un'email con i link
+//    per cercarla su Bandcamp, Qobuz e Amazon Music.
+//    (Funziona anche se incolli a mano una riga in "Approvate".)
 // 3. Il DJ virtuale legge le approvate e scrive "Sul telefono: sì/no".
+// La colonna D di "Da approvare" (le tue note, es. "già controllate") non viene toccata.
 // ============================================================
 
 var SCHEDA_DA_APPROVARE = "Da approvare";
 var SCHEDA_APPROVATE = "Approvate";
-var INTESTAZIONI_DA_APPROVARE = ["Data e ora", "Nome", "Canzone / Link", "Approva"];
-var INTESTAZIONI_APPROVATE = ["Data e ora", "Nome", "Canzone / Link", "Titolo (Canzone - Artista)", "Sul telefono", "Cerca su Bandcamp"];
-// Colonne della scheda "Approvate" (A = 1)
-var COL_RICHIESTA = 3, COL_TITOLO = 4, COL_SUL_TELEFONO = 5, COL_CERCA = 6;
+
+// "Da approvare": A Data e ora, B Nome, C Canzone / Link, D note tue, E Approva
+var DA_COL_RICHIESTA = 3, DA_COL_APPROVA = 5;
+// "Approvate": A Titolo, B Link, C Nome file, D Sul telefono, E Cerca
+var INTESTAZIONI_APPROVATE = ["Titolo", "Link", "Nome file (Canzone - Artista)", "Sul telefono", "Cerca su Bandcamp"];
+var COL_TITOLO = 1, COL_LINK = 2, COL_NOME_FILE = 3, COL_SUL_TELEFONO = 4, COL_CERCA = 5;
+
+// Nomi file già presenti sul telefono per le canzoni approvate finora (preparati da Claude).
+var NOMI_GIA_PRONTI = {
+  "Shoo Fly Pie": "Shoo Fly Pie - Jonathan Stout and His Campus Five",
+  "Is You Is Or Is You Ain't My Baby - Naomi & Her Handsome Devils": "Is You Is Or Is You Ain't My Baby - Naomi & Her Handsome Devils",
+  "5-10-15 Hours": "5-10-15 Hours - Blue Harlem",
+  "Hallelujah! I Love Him So": "Hallelujah! I Love Him So - Blue Harlem",
+  "The Chords - Sh Boom": "Sh-Boom - The Chords",
+  "Swingin' on Nothin'": "Swingin' On Nothin' - Jonathan Stout and His Campus Five",
+  "Massachusetts": "Massachusetts - Jonathan Stout and His Campus Five",
+  "Doin' at the Doing": "Doin' At The Doing - Jonathan Stout and His Campus Five",
+  "Shake That Thing": "Shake That Thing - Preservation Hall Jazz Band",
+  "one scotch one bourbon one beer  amos milburn": "One Scotch, One Bourbon, One Beer - Amos Milburn",
+  "Take It Easy Greasy - Naomi & Her Handsome Devils": "Take It Easy Greasy - Naomi & Her Handsome Devils",
+  "Like It Is": "Like It Is - Andreas Sobczyk Quartett",
+  "Ella Fitzgerald - Solid as a Rock (feat. Sy Oliver's Orchestra)": "Solid As A Rock - Ella Fitzgerald",
+  "How Come": "How Come - Steve Lucky & The Rhumba Bums",
+  "Teardrops from My Eyes": "Teardrops From My Eyes - Ruth Brown",
+  "Satchel Mouth Baby": "Satchel Mouth Baby - Catherine Russell",
+  "Stockholm Swing All Stars - Doodlin' - Imogena Records": "Doodlin' - Stockholm Swing All Stars",
+  "On Revival Day (Mono)": "On Revival Day - LaVern Baker",
+  "Vem vet?": "Vem Vet - Lisa Ekdahl",
+  "Oomph Fa Fa": "Oomph Fa Fa - Jonathan Stout and His Campus Five",
+  "Sixteen Tons": "Sixteen Tons - Tennessee Ernie Ford",
+  "King Size Papa - Julia Lee": "King Size Papa - Julia Lee",
+  "Ella Fitzgerald - Smooth sailing": "Smooth Sailing - Ella Fitzgerald",
+  "Splanky (Remix) (1994 Remaster)": "Splanky - Count Basie",
+  "LUCKY MILLINDER ~ APOLLO JUMP ~ 1941": "Apollo Jump - Lucky Millinder",
+  "Four Clefs - I Like Pie, I Like Cake": "I Like Pie, I Like Cake - Four Clefs",
+  "Nina Simone - My Baby Just Cares For Me (1958)": "My Baby Just Cares For Me - Nina Simone",
+  "Elvis Presley - Return To Sender (Official Audio)": "Return To Sender - Elvis Presley",
+  "The Four Tops-I Can't Help Myself (Sugar Pie, Honey Bunch)": "I Can't Help Myself (Sugar Pie, Honey Bunch) - The Four Tops",
+  "Beyond the Sea": "Beyond The Sea - Bobby Darin",
+  "Cheek To Cheek": "Cheek To Cheek - Ella Fitzgerald",
+  "Tippin' In (Digitally Mastered - September 1991)": "Tippin' In - Erskine Hawkins",
+  "Fever": "Fever - Peggy Lee",
+  "The Wanderer": "The Wanderer - Dion",
+  "In the Mood": "In The Mood - Release",
+  "I've Got You Under My Skin": "I've Got You Under My Skin - Tony Bennett",
+  "Why Don't You Do Right (Get Me Some Money Too)": "Why Don't You Do Right - Peggy Lee",
+  "Between The Devil & The Deep Blue Sea": "Between The Devil & The Deep Blue Sea - Paolo Nutini",
+  "Wynonie Harris - Lovin' Machine": "Lovin' Machine - Wynonie Harris",
+  "Just Because You Can": "Just Because You Can - Catherine Russell",
+  "Caro Emerald - Completely": "Completely - Caro Emerald",
+  "As Long As I Live": "As Long As I Live - Catherine Russell",
+  "Frankie And Johnnie": "Frankie And Johnnie - Sam Cooke",
+  "Wynonie Harris - Keep On Churnin' (Til The Butter Come)": "Keep On Churnin' (Til The Butter Come) - Wynonie Harris",
+  "I'm Having A Good Time (Album Version)": "I'm Having A Good Time - Alberta Hunter",
+  "Hey Bartender": "Hey Bartender - Floyd Dixon",
+  "Ain't That A Shame": "Ain't That A Shame - Fats Domino",
+  "I'm Coming Virginia": "I'm Coming Virginia - Barbara Lea",
+  "Rocket 69": "Rocket 69 - Todd Rhodes",
+  "Goody Goody - Naomi & Her Handsome Devils": "Goody Goody - Naomi & Her Handsome Devils",
+  "Shufflin & Rollin' - Buddy Johnson": "Shufflin' & Rollin' - Buddy Johnson",
+  "Let the Good Times Roll": "Let The Good Times Roll - Sam Butera & The Witnesses",
+  "Shorty Long With Manny Albam And His Orchestra - Burnt Toast And Black Coffee (RCA Victor)": "Burnt Toast And Black Coffee - Shorty Long",
+  "Milk And Water": "Milk And Water - Amos Milburn",
+  "I Can't Believe That You're In Love With Me": "I Can't Believe That You're In Love With Me - Catherine Russell",
+  "Don't Take My Whiskey Away from Me": "Don't Take My Whiskey Away From Me - Wynonie Harris",
+  "Oopin' Doopin' Doopin'": "Oopin' Doopin' Doopin' - Little George Smith",
+  "Drip Drop": "Drip Drop - The Drifters",
+  "Pink Martini - Sympathique [HD]": "Sympathique - Pink Martini",
+  "Shout, Sister, Shout": "Shout, Sister, Shout - Sister Rosetta Tharpe",
+  "The Andrews Sisters - Bei mir bist du shein (Album Version)": "Bei Mir Bist Du Schön - The Andrews Sisters",
+  "Sixty Minute Man": "Sixty Minute Man - The Dominoes",
+  "Stray Cats - Stray Cat Strut": "Stray Cat Strut - Stray Cats",
+  "Heebie Jeebies": "Heebie Jeebies - Bobby Short",
+  "Daddy Daddy": "Daddy Daddy - Ruth Brown",
+  "Mama He Treats Your Daughter Mean": "Mama He Treats Your Daughter Mean - Ruth Brown",
+  "Count Basie/Joe Williams - Alright,Okay,You Win": "Alright, Okay, You Win - Count Basie & Joe Williams",
+  "Do Some War Work, Baby (Remastered)": "Do Some War Work, Baby - Cootie Williams"
+};
 
 // ------------------------------------------------------------
-// DA ESEGUIRE UNA VOLTA SOLA: prepara le schede e attiva lo spostamento automatico.
-// In Apps Script scegli "configura" dal menu in alto e premi ▶ Esegui.
+// DA ESEGUIRE UNA VOLTA SOLA: in Apps Script scegli "configura" dal menu in alto e premi ▶ Esegui.
+// Prepara le colonne, compila i nomi file delle approvate e attiva lo spostamento automatico.
 // ------------------------------------------------------------
 function configura() {
   var ss = SpreadsheetApp.getActiveSpreadsheet();
-  var da = trovaScheda(SCHEDA_DA_APPROVARE);
-  if (!da) {
-    // Se non c'è ancora, usiamo la prima scheda (dove il sito scriveva finora).
-    da = ss.getSheets()[0];
-    da.setName(SCHEDA_DA_APPROVARE);
-  }
-  preparaIntestazioni(da, INTESTAZIONI_DA_APPROVARE);
-  if (da.getLastRow() > 1) {
-    da.getRange(2, 4, da.getLastRow() - 1, 1).insertCheckboxes();
-  }
-  preparaIntestazioni(trovaScheda(SCHEDA_APPROVATE) || ss.insertSheet(SCHEDA_APPROVATE), INTESTAZIONI_APPROVATE);
+  var da = trovaScheda(SCHEDA_DA_APPROVARE) || ss.getSheets()[0];
+  da.getRange(1, DA_COL_APPROVA).setValue("Approva").setFontWeight("bold");
+  if (da.getLastRow() > 1) da.getRange(2, DA_COL_APPROVA, da.getLastRow() - 1, 1).insertCheckboxes();
 
-  // Attiva (una sola volta) l'azione automatica quando modifichi il foglio.
+  var ok = trovaScheda(SCHEDA_APPROVATE) || ss.insertSheet(SCHEDA_APPROVATE);
+  // Riga di intestazione (la scheda finora non l'aveva)
+  if (String(ok.getRange(1, 1).getValue()).trim() !== INTESTAZIONI_APPROVATE[0]) ok.insertRowBefore(1);
+  ok.getRange(1, 1, 1, INTESTAZIONI_APPROVATE.length).setValues([INTESTAZIONI_APPROVATE]).setFontWeight("bold");
+  ok.setFrozenRows(1);
+  for (var r = 2; r <= ok.getLastRow(); r++) {
+    if (String(ok.getRange(r, COL_TITOLO).getValue()).trim() && !String(ok.getRange(r, COL_NOME_FILE).getValue()).trim()) {
+      completaRiga(ok, r, false);
+    }
+  }
+
   ScriptApp.getProjectTriggers().forEach(function (t) {
     if (t.getHandlerFunction() === "quandoModificato") ScriptApp.deleteTrigger(t);
   });
@@ -52,9 +130,7 @@ function doPost(e) {
     var data = JSON.parse(e.postData.contents);
 
     // Il DJ virtuale comunica quali brani approvati ha già sul telefono.
-    if (data.azione === "sul_telefono") {
-      return risposta(aggiornaSulTelefono(data.titoli || []));
-    }
+    if (data.azione === "sul_telefono") return risposta(aggiornaSulTelefono(data.titoli || []));
 
     // Richiesta dal sito
     var canzone = (data.canzone || "").trim();
@@ -62,9 +138,8 @@ function doPost(e) {
     if (!canzone) return risposta({ ok: false, errore: "Canzone vuota" });
 
     var da = trovaScheda(SCHEDA_DA_APPROVARE) || SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-    preparaIntestazioni(da, INTESTAZIONI_DA_APPROVARE);
-    da.appendRow([adesso(), nome || "—", canzone, false]);
-    da.getRange(da.getLastRow(), 4).insertCheckboxes();
+    da.appendRow([adesso(), nome || "—", canzone]);
+    da.getRange(da.getLastRow(), DA_COL_APPROVA).insertCheckboxes();
     return risposta({ ok: true });
   } catch (err) {
     return risposta({ ok: false, errore: err.message });
@@ -76,16 +151,12 @@ function doGet(e) {
   var ok = trovaScheda(SCHEDA_APPROVATE);
   var elenco = [];
   if (ok && ok.getLastRow() > 1) {
-    var righe = ok.getRange(2, 1, ok.getLastRow() - 1, COL_SUL_TELEFONO).getValues();
-    righe.forEach(function (r, i) {
-      if (!String(r[COL_RICHIESTA - 1]).trim()) return;
+    var righe = ok.getRange(2, 1, ok.getLastRow() - 1, COL_NOME_FILE).getValues();
+    righe.forEach(function (r) {
       var titolo = String(r[COL_TITOLO - 1]).trim();
-      if (!titolo) {
-        // Riga spostata a mano senza titolo: lo completiamo ora.
-        completaRiga(ok, i + 2, false);
-        titolo = String(ok.getRange(i + 2, COL_TITOLO).getValue()).trim();
-      }
-      elenco.push({ titolo: titolo, richiesta: String(r[COL_RICHIESTA - 1]).trim() });
+      if (!titolo) return;
+      var nomeFile = String(r[COL_NOME_FILE - 1]).trim() || titolo;
+      elenco.push({ titolo: nomeFile, richiesta: titolo });
     });
   }
   return risposta({ ok: true, approvate: elenco });
@@ -96,65 +167,78 @@ function doGet(e) {
 // ------------------------------------------------------------
 function quandoModificato(e) {
   var scheda = e.range.getSheet();
-  var nome = scheda.getName().toLowerCase();
+  var nome = scheda.getName().trim().toLowerCase();
 
-  // Spunta "Approva" nella scheda "Da approvare" → la riga passa tra le approvate.
-  if (nome === SCHEDA_DA_APPROVARE.toLowerCase() && e.range.getColumn() <= 4 && e.range.getLastColumn() >= 4) {
+  // Spunta "Approva" in "Da approvare" → la riga passa tra le approvate.
+  if (nome === SCHEDA_DA_APPROVARE.toLowerCase() &&
+      e.range.getColumn() <= DA_COL_APPROVA && e.range.getLastColumn() >= DA_COL_APPROVA) {
     var ok = trovaScheda(SCHEDA_APPROVATE);
-    preparaIntestazioni(ok, INTESTAZIONI_APPROVATE);
     // Dal basso verso l'alto, così cancellare una riga non sposta le successive.
-    for (var riga = e.range.getLastRow(); riga >= e.range.getRow(); riga--) {
-      if (riga < 2 || scheda.getRange(riga, 4).getValue() !== true) continue;
-      var v = scheda.getRange(riga, 1, 1, 3).getValues()[0];
-      ok.appendRow([v[0], v[1], v[2]]);
+    for (var riga = e.range.getLastRow(); riga >= Math.max(2, e.range.getRow()); riga--) {
+      if (scheda.getRange(riga, DA_COL_APPROVA).getValue() !== true) continue;
+      var richiesta = String(scheda.getRange(riga, DA_COL_RICHIESTA).getValue()).trim();
+      var link = /^https?:\/\//i.test(richiesta) ? richiesta : "";
+      var titolo = link ? (infoVideo(link).titolo || richiesta) : richiesta;
+      ok.appendRow([titolo, link]);
       completaRiga(ok, ok.getLastRow(), true);
       scheda.deleteRow(riga);
     }
     return;
   }
 
-  // Riga incollata a mano nella scheda "Approvate" → completiamo titolo, stato e link.
-  if (nome === SCHEDA_APPROVATE.toLowerCase()) {
-    for (var r = e.range.getRow(); r <= e.range.getLastRow(); r++) {
-      if (r < 2) continue;
-      var richiesta = String(scheda.getRange(r, COL_RICHIESTA).getValue()).trim();
-      var titolo = String(scheda.getRange(r, COL_TITOLO).getValue()).trim();
-      if (richiesta && !titolo) completaRiga(scheda, r, true);
+  // Riga incollata a mano in "Approvate" → completiamo nome file, stato e link di ricerca.
+  if (nome === SCHEDA_APPROVATE.toLowerCase() && e.range.getColumn() <= COL_LINK) {
+    for (var r = Math.max(2, e.range.getRow()); r <= e.range.getLastRow(); r++) {
+      if (String(scheda.getRange(r, COL_TITOLO).getValue()).trim() &&
+          !String(scheda.getRange(r, COL_NOME_FILE).getValue()).trim()) {
+        completaRiga(scheda, r, true);
+      }
     }
   }
 }
 
-/** Compila titolo suggerito, "Sul telefono" e link di ricerca; se richiesto manda l'email. */
+/** Compila nome file, "Sul telefono" e link di ricerca; se richiesto manda l'email. */
 function completaRiga(scheda, riga, avvisa) {
-  var richiesta = String(scheda.getRange(riga, COL_RICHIESTA).getValue()).trim();
-  var titolo = titoloSuggerito(richiesta);
-  scheda.getRange(riga, COL_TITOLO).setValue(titolo);
-  if (!scheda.getRange(riga, COL_SUL_TELEFONO).getValue()) scheda.getRange(riga, COL_SUL_TELEFONO).setValue("no");
-  scheda.getRange(riga, COL_CERCA).setValue(linkRicerca("bandcamp", titolo));
-  if (avvisa) mandaEmail(titolo, richiesta);
+  var titolo = String(scheda.getRange(riga, COL_TITOLO).getValue()).trim();
+  var link = String(scheda.getRange(riga, COL_LINK).getValue()).trim();
+  var nomeFile = NOMI_GIA_PRONTI[titolo] || nomeSuggerito(titolo, link);
+  scheda.getRange(riga, COL_NOME_FILE).setValue(nomeFile);
+  if (!String(scheda.getRange(riga, COL_SUL_TELEFONO).getValue()).trim()) scheda.getRange(riga, COL_SUL_TELEFONO).setValue("no");
+  scheda.getRange(riga, COL_CERCA).setValue(linkRicerca("bandcamp", nomeFile));
+  if (avvisa) mandaEmail(nomeFile, link || titolo);
 }
 
 /**
- * Per un link YouTube legge il titolo del video (solo il titolo, nessun download)
- * e toglie le scritte inutili; per un testo scritto a mano lo lascia com'è.
+ * Nome file suggerito "Canzone - Artista". Per un link YouTube legge titolo e canale del video
+ * (solo queste informazioni, nessun download); per un testo scritto a mano lo ripulisce soltanto.
  */
-function titoloSuggerito(richiesta) {
-  if (!/youtu\.?be/i.test(richiesta)) return richiesta;
-  try {
-    var r = UrlFetchApp.fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent(richiesta), { muteHttpExceptions: true });
-    if (r.getResponseCode() !== 200) return richiesta;
-    var info = JSON.parse(r.getContentText());
-    var titolo = String(info.title || "")
-      .replace(/\s*[\(\[][^\)\]]*(official|video|audio|lyrics?|hd|hq|remaster(ed)?|album version|mono|stereo)[^\)\]]*[\)\]]/gi, "")
-      .replace(/\s+/g, " ").trim();
-    // YouTube scrive di solito "Artista - Canzone": lo giriamo in "Canzone - Artista".
-    var parti = titolo.split(" - ");
-    if (parti.length === 2) return parti[1].trim() + " - " + parti[0].trim();
-    var autore = String(info.author_name || "").replace(/\s*-\s*Topic$/i, "").trim();
-    return autore ? titolo + " - " + autore : titolo;
-  } catch (err) {
-    return richiesta;
+function nomeSuggerito(titolo, link) {
+  var info = link ? infoVideo(link) : {};
+  var t = pulisci(info.titolo || titolo);
+  var autore = pulisci(String(info.autore || "").replace(/\s*-\s*Topic$/i, ""));
+  var parti = t.split(/\s+-\s+/);
+  if (parti.length === 2) {
+    // Di solito su YouTube è "Artista - Canzone": lo giriamo, a meno che l'artista sia già in fondo.
+    if (autore && chiaveParte(parti[1]).indexOf(chiaveParte(autore)) >= 0) return parti[0] + " - " + parti[1];
+    return parti[1] + " - " + parti[0];
   }
+  return autore ? t + " - " + autore : t;
+}
+
+function infoVideo(link) {
+  try {
+    var r = UrlFetchApp.fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent(link), { muteHttpExceptions: true });
+    if (r.getResponseCode() !== 200) return {};
+    var j = JSON.parse(r.getContentText());
+    return { titolo: String(j.title || ""), autore: String(j.author_name || "") };
+  } catch (err) {
+    return {};
+  }
+}
+
+/** Toglie le scritte tra parentesi (Official Video, Remastered, HD…) e gli spazi doppi. */
+function pulisci(t) {
+  return String(t).replace(/\s*[\(\[][^\)\]]*[\)\]]/g, "").replace(/\s+/g, " ").trim();
 }
 
 function linkRicerca(sito, titolo) {
@@ -164,21 +248,22 @@ function linkRicerca(sito, titolo) {
   return "https://bandcamp.com/search?q=" + q;
 }
 
-function mandaEmail(titolo, richiesta) {
+function mandaEmail(nomeFile, richiesta) {
   var destinatario = Session.getEffectiveUser().getEmail();
   if (!destinatario) return;
   MailApp.sendEmail({
     to: destinatario,
-    subject: "🎵 Nuova canzone da scaricare: " + titolo,
+    subject: "🎵 Nuova canzone da scaricare: " + nomeFile,
     htmlBody:
-      "<p>Hai approvato <b>" + titolo + "</b>.</p>" +
+      "<p>Hai approvato <b>" + nomeFile + "</b>.</p>" +
       "<p>Richiesta originale: " + richiesta + "</p>" +
       "<p>Cercala qui:<br>" +
-      "<a href='" + linkRicerca("bandcamp", titolo) + "'>Bandcamp</a> · " +
-      "<a href='" + linkRicerca("qobuz", titolo) + "'>Qobuz</a> · " +
-      "<a href='" + linkRicerca("amazon", titolo) + "'>Amazon Music</a></p>" +
-      "<p>Salva il file con il nome <b>" + titolo + "</b> nella cartella della musica: " +
-      "il DJ virtuale lo riconoscerà e segnerà «Sul telefono: sì».</p>"
+      "<a href='" + linkRicerca("bandcamp", nomeFile) + "'>Bandcamp</a> · " +
+      "<a href='" + linkRicerca("qobuz", nomeFile) + "'>Qobuz</a> · " +
+      "<a href='" + linkRicerca("amazon", nomeFile) + "'>Amazon Music</a></p>" +
+      "<p>Salva il file con il nome <b>" + nomeFile + "</b> nella cartella della musica: " +
+      "il DJ virtuale lo riconoscerà e segnerà «Sul telefono: sì». " +
+      "Se preferisci un altro nome, correggilo nella colonna «Nome file» del foglio.</p>"
   });
 }
 
@@ -189,22 +274,28 @@ function aggiornaSulTelefono(titoli) {
   var ok = trovaScheda(SCHEDA_APPROVATE);
   if (!ok || ok.getLastRow() < 2) return { ok: true, aggiornate: 0 };
   var presenti = {};
-  titoli.forEach(function (t) { presenti[normalizza(t)] = true; });
+  titoli.forEach(function (t) { presenti[chiave(t)] = true; });
   var n = ok.getLastRow() - 1;
-  var valori = ok.getRange(2, COL_TITOLO, n, 1).getValues();
-  var stati = valori.map(function (r) {
-    var t = String(r[0]).trim();
-    return [t ? (presenti[normalizza(t)] ? "sì" : "no") : ""];
+  var righe = ok.getRange(2, 1, n, COL_NOME_FILE).getValues();
+  var stati = righe.map(function (r) {
+    var nomeFile = String(r[COL_NOME_FILE - 1]).trim() || String(r[COL_TITOLO - 1]).trim();
+    return [nomeFile ? (presenti[chiave(nomeFile)] ? "sì" : "no") : ""];
   });
   ok.getRange(2, COL_SUL_TELEFONO, n, 1).setValues(stati);
   return { ok: true, aggiornate: n };
 }
 
-/** Stessa regola del DJ virtuale per confrontare i titoli. */
-function normalizza(t) {
-  return String(t)
-    .replace(/[’‘]/g, "'").replace(/？/g, "?")
-    .replace(/\s+/g, " ").trim().toLowerCase();
+/**
+ * Chiave per confrontare due titoli (stessa regola del DJ virtuale): senza parentesi,
+ * solo lettere e numeri, e senza badare all'ordine "Canzone - Artista" / "Artista - Canzone".
+ */
+function chiave(t) {
+  return String(t).replace(/\s*[\(\[][^\)\]]*[\)\]]/g, "").split(/\s+-\s+/)
+    .map(chiaveParte).filter(function (p) { return p; }).sort().join("|");
+}
+
+function chiaveParte(p) {
+  return String(p).toLowerCase().normalize("NFD").replace(/[^a-z0-9]/g, "");
 }
 
 // ------------------------------------------------------------
@@ -217,15 +308,6 @@ function trovaScheda(nome) {
     if (schede[i].getName().trim().toLowerCase() === cercato) return schede[i];
   }
   return null;
-}
-
-function preparaIntestazioni(scheda, intestazioni) {
-  var attuali = scheda.getLastRow() === 0 ? [] : scheda.getRange(1, 1, 1, intestazioni.length).getValues()[0];
-  intestazioni.forEach(function (testo, i) {
-    if (!String(attuali[i] || "").trim()) scheda.getRange(1, i + 1).setValue(testo);
-  });
-  scheda.getRange(1, 1, 1, intestazioni.length).setFontWeight("bold");
-  scheda.setFrozenRows(1);
 }
 
 function adesso() {
