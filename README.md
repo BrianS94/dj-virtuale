@@ -28,3 +28,7 @@ Il link porta sempre all'ultima versione. Ogni modifica al codice crea da sola u
 ## Caratteri e stile
 
 Stile Art Déco / epoca swing (oro, bordeaux, nero caldo). Caratteri inclusi in `app/src/main/res/font/`: Limelight e Josefin Sans, da Google Fonts, con licenza SIL Open Font License (uso libero, anche dentro le app).
+
+## Collegamento con il gestore delle richieste
+
+Il sito delle richieste (playlist-hangar) scrive in un foglio Google tramite Apps Script. Il codice aggiornato dello script è in `gestore/apps-script.gs`: aggiunge la spunta "Approva", sposta le righe in "Approvate", suggerisce il titolo "Canzone - Artista", manda un'email con i link di ricerca (Bandcamp, Qobuz, Amazon Music) e risponde al DJ virtuale. L'app mostra le approvate che mancano nella scheda "Da scaricare" e scrive nel foglio "Sul telefono: sì/no". Nessun download automatico: i file si acquistano/scaricano da fonti lecite.

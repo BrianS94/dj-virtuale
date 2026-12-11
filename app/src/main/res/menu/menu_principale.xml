@@ -8,6 +8,10 @@
         app:actionViewClass="androidx.appcompat.widget.SearchView"
         app:showAsAction="always|collapseActionView" />
     <item
+        android:id="@+id/menu_gestore"
+        android:title="@string/aggiorna_gestore"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_volume"
         android:checkable="true"
         android:title="@string/volume_uniforme"

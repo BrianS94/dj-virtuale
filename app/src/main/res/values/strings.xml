@@ -56,4 +56,13 @@
     <string name="rinomina_fatto">Fatto: %1$d file rinominati</string>
     <string name="rinomina_fatto_errori">%1$d file rinominati, %2$d non riusciti (forse esiste già un file con lo stesso nome)</string>
     <string name="ok">OK</string>
+    <string name="scheda_da_scaricare">Da scaricare</string>
+    <string name="scheda_da_scaricare_n">Da scaricare (%1$d)</string>
+    <string name="aggiorna_gestore">Aggiorna dal gestore richieste</string>
+    <string name="gestore_in_corso">Controllo le canzoni approvate nel gestore…</string>
+    <string name="gestore_errore">Non riesco a contattare il gestore delle richieste: serve internet (e lo script aggiornato nel foglio)</string>
+    <string name="gestore_tutto_ok">Tutte le canzoni approvate sono già sul telefono</string>
+    <string name="gestore_da_scaricare">Approvate nel gestore ma non ancora sul telefono · tocca per cercarle, tieni premuto per copiare il nome del file</string>
+    <string name="cerca_su">Cerca «%1$s» su…</string>
+    <string name="nome_copiato">Nome copiato: usalo per salvare il file</string>
 </resources>

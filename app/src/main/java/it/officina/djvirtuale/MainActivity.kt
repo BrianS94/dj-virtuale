@@ -59,6 +59,11 @@ class MainActivity : AppCompatActivity() {
     private lateinit var schede: TabLayout
     private lateinit var elencoBrani: RecyclerView
     private lateinit var elencoCoda: RecyclerView
+    private lateinit var elencoDaScaricare: RecyclerView
+    private lateinit var adapterDaScaricare: BraniAdapter
+    /** Esito dell'ultimo controllo col gestore: null = non ancora fatto o non riuscito. */
+    private var daScaricare: List<Gestore.Approvata>? = null
+    private var gestoreInCorso = false
     private lateinit var adapterBrani: BraniAdapter
     private lateinit var adapterCoda: BraniAdapter
 
@@ -117,6 +122,7 @@ class MainActivity : AppCompatActivity() {
         schede = findViewById(R.id.schede)
         elencoBrani = findViewById(R.id.elencoBrani)
         elencoCoda = findViewById(R.id.elencoCoda)
+        elencoDaScaricare = findViewById(R.id.elencoDaScaricare)
 
         // Impostazioni salvate sul telefono
         esclusi = (preferenze.getStringSet(CHIAVE_ESCLUSI, emptySet()) ?: emptySet()).toMutableSet()
@@ -142,8 +148,17 @@ class MainActivity : AppCompatActivity() {
         elencoCoda.layoutManager = LinearLayoutManager(this)
         elencoCoda.adapter = adapterCoda
 
+        // Elenco "Da scaricare": canzoni approvate nel gestore ma non ancora sul telefono
+        adapterDaScaricare = BraniAdapter(
+            modalitaCoda = true,
+            alTocco = { pos -> daScaricare?.getOrNull(pos)?.let { cercaOnline(it.titolo) } },
+            allaPressioneLunga = { pos -> daScaricare?.getOrNull(pos)?.let { copiaNome(it.titolo) } }
+        )
+        elencoDaScaricare.layoutManager = LinearLayoutManager(this)
+        elencoDaScaricare.adapter = adapterDaScaricare
+
         // Sottili linee di separazione tra le righe, per leggere meglio gli elenchi.
-        for (elenco in listOf(elencoBrani, elencoCoda)) {
+        for (elenco in listOf(elencoBrani, elencoCoda, elencoDaScaricare)) {
             elenco.addItemDecoration(
                 MaterialDividerItemDecoration(this, LinearLayoutManager.VERTICAL).apply {
                     dividerColor = ContextCompat.getColor(this@MainActivity, R.color.separatore)
@@ -155,6 +170,7 @@ class MainActivity : AppCompatActivity() {
         // Schede
         schede.addTab(schede.newTab().setText(R.string.scheda_brani))
         schede.addTab(schede.newTab().setText(R.string.scheda_coda))
+        schede.addTab(schede.newTab().setText(R.string.scheda_da_scaricare))
         schede.addOnTabSelectedListener(object : TabLayout.OnTabSelectedListener {
             override fun onTabSelected(tab: TabLayout.Tab) {
                 mostraScheda()
@@ -232,6 +248,7 @@ class MainActivity : AppCompatActivity() {
             R.id.menu_cartella -> sceltaCartella.launch(null)
             R.id.menu_copia_elenco -> copiaElenco()
             R.id.menu_rinomina -> chiediRinomina()
+            R.id.menu_gestore -> controllaGestore()
             R.id.menu_volume -> {
                 item.isChecked = !item.isChecked
                 Volume.impostazioni(this).edit().putBoolean(Volume.CHIAVE_ATTIVO, item.isChecked).apply()
@@ -323,8 +340,61 @@ class MainActivity : AppCompatActivity() {
             aggiornaStato()
             scorriAlBranoInRiproduzione()
             analizzaVolumi()
+            controllaGestore()
             if (poiRinomina) chiediRinomina()
         }
+    }
+
+    // ---------------- Gestore delle richieste ----------------
+
+    /**
+     * Legge dal foglio del gestore le canzoni approvate, mostra quelle che mancano sul telefono
+     * e comunica al foglio quali ci sono già ("Sul telefono: sì").
+     */
+    private fun controllaGestore() {
+        if (gestoreInCorso) return
+        gestoreInCorso = true
+        mostraScheda()
+        val titoliLocali = brani.map { Gestore.normalizza(it.titolo) }.toSet()
+        lifecycleScope.launch {
+            val approvate = withContext(Dispatchers.IO) { Gestore.leggiApprovate() }
+            gestoreInCorso = false
+            if (approvate == null) {
+                daScaricare = null
+            } else {
+                val (presenti, mancanti) = approvate.partition { Gestore.normalizza(it.titolo) in titoliLocali }
+                daScaricare = mancanti
+                launch(Dispatchers.IO) { Gestore.segnalaSulTelefono(presenti.map { it.titolo }) }
+            }
+            val elenco = daScaricare.orEmpty()
+            adapterDaScaricare.impostaBrani(elenco.map { Brano(it.titolo, Uri.EMPTY) })
+            schede.getTabAt(SCHEDA_DA_SCARICARE)?.text = if (elenco.isEmpty()) getString(R.string.scheda_da_scaricare)
+                else getString(R.string.scheda_da_scaricare_n, elenco.size)
+            mostraScheda()
+        }
+    }
+
+    /** Apre la ricerca della canzone su un negozio di musica scelto. */
+    private fun cercaOnline(titolo: String) {
+        val siti = arrayOf("Bandcamp", "Qobuz", "Amazon Music")
+        val q = Uri.encode(titolo)
+        val indirizzi = arrayOf(
+            "https://bandcamp.com/search?q=$q",
+            "https://www.qobuz.com/it-it/search?q=$q",
+            "https://music.amazon.it/search/$q"
+        )
+        MaterialAlertDialogBuilder(this)
+            .setTitle(getString(R.string.cerca_su, titolo))
+            .setItems(siti) { _, i -> startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(indirizzi[i]))) }
+            .setNegativeButton(R.string.annulla, null)
+            .show()
+    }
+
+    /** Copia il nome con cui salvare il file, così il DJ virtuale lo riconosce. */
+    private fun copiaNome(titolo: String) {
+        getSystemService(ClipboardManager::class.java)
+            .setPrimaryClip(ClipData.newPlainText(titolo, titolo))
+        avviso(getString(R.string.nome_copiato))
     }
 
     // ---------------- Rinomina dei file in "Canzone - Artista" ----------------
@@ -558,7 +628,7 @@ class MainActivity : AppCompatActivity() {
         c.prepare()
         c.play()
         // Mostriamo subito l'ordine scelto.
-        schede.getTabAt(1)?.select()
+        schede.getTabAt(SCHEDA_CODA)?.select()
     }
 
     /** Tocco su un brano della scheda "Tutti i brani". */
@@ -652,15 +722,20 @@ class MainActivity : AppCompatActivity() {
     // ---------------- Aggiornamento dello schermo ----------------
 
     private fun mostraScheda() {
-        val coda = schede.selectedTabPosition == 1
-        elencoBrani.visibility = if (coda) View.GONE else View.VISIBLE
-        elencoCoda.visibility = if (coda) View.VISIBLE else View.GONE
+        val scheda = schede.selectedTabPosition
+        elencoBrani.visibility = if (scheda == SCHEDA_BRANI) View.VISIBLE else View.GONE
+        elencoCoda.visibility = if (scheda == SCHEDA_CODA) View.VISIBLE else View.GONE
+        elencoDaScaricare.visibility = if (scheda == SCHEDA_DA_SCARICARE) View.VISIBLE else View.GONE
         testoSuggerimento.text = getString(
-            when {
-                coda && (controller?.mediaItemCount ?: 0) == 0 -> R.string.coda_vuota
-                coda -> R.string.suggerimento_coda
-                esclusioniAttive -> R.string.suggerimento_brani
-                else -> R.string.suggerimento_brani_disattivo
+            when (scheda) {
+                SCHEDA_CODA -> if ((controller?.mediaItemCount ?: 0) == 0) R.string.coda_vuota else R.string.suggerimento_coda
+                SCHEDA_DA_SCARICARE -> when {
+                    gestoreInCorso -> R.string.gestore_in_corso
+                    daScaricare == null -> R.string.gestore_errore
+                    daScaricare.isNullOrEmpty() -> R.string.gestore_tutto_ok
+                    else -> R.string.gestore_da_scaricare
+                }
+                else -> if (esclusioniAttive) R.string.suggerimento_brani else R.string.suggerimento_brani_disattivo
             }
         )
     }
@@ -743,5 +818,10 @@ class MainActivity : AppCompatActivity() {
         const val CHIAVE_ESCLUSI = "esclusi"
         const val CHIAVE_ESCLUSIONI_ATTIVE = "esclusioni_attive"
         const val CHIAVE_CASUALE = "casuale"
+
+        // Schede in alto
+        const val SCHEDA_BRANI = 0
+        const val SCHEDA_CODA = 1
+        const val SCHEDA_DA_SCARICARE = 2
     }
 }
