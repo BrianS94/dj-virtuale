@@ -14,15 +14,21 @@ import androidx.recyclerview.widget.RecyclerView
  * Elenco dei brani, usato in due modi:
  * - modalità "Brani": tutti i brani della cartella, in ordine alfabetico, con la spunta per escluderli;
  * - modalità "Coda": i brani nell'ordine in cui verranno suonati, numerati.
- * Il brano in riproduzione è evidenziato.
+ * Il brano in riproduzione è evidenziato. Si può filtrare con la ricerca.
+ * Tocco e pressione lunga passano la posizione del brano nell'elenco completo (non filtrato).
  */
 class BraniAdapter(
     private val modalitaCoda: Boolean,
     private val alTocco: (Int) -> Unit,
+    private val allaPressioneLunga: (Int) -> Unit,
     private val allaSpunta: (Brano, Boolean) -> Unit = { _, _ -> }
 ) : RecyclerView.Adapter<BraniAdapter.Riga>() {
 
-    private var brani: List<Brano> = emptyList()
+    /** Elenco completo. */
+    private var tutti: List<Brano> = emptyList()
+    /** Righe visibili: posizione nell'elenco completo e brano. */
+    private var visibili: List<IndexedValue<Brano>> = emptyList()
+    private var filtro = ""
     private var esclusi: Set<String> = emptySet()
     private var esclusioniAttive = true
     private var inRiproduzione: String? = null
@@ -36,7 +42,18 @@ class BraniAdapter(
     }
 
     fun impostaBrani(nuovi: List<Brano>) {
-        brani = nuovi
+        tutti = nuovi
+        applicaFiltro()
+    }
+
+    /** Mostra solo i brani il cui titolo contiene il testo cercato (maiuscole e minuscole uguali). */
+    fun impostaFiltro(testo: String) {
+        filtro = testo.trim()
+        applicaFiltro()
+    }
+
+    private fun applicaFiltro() {
+        visibili = tutti.withIndex().filter { filtro.isEmpty() || it.value.titolo.contains(filtro, ignoreCase = true) }
         notifyDataSetChanged()
     }
 
@@ -52,8 +69,8 @@ class BraniAdapter(
         notifyDataSetChanged()
     }
 
-    /** Posizione nell'elenco del brano in riproduzione (-1 se non c'è). */
-    fun posizioneInRiproduzione(): Int = brani.indexOfFirst { it.uri.toString() == inRiproduzione }
+    /** Riga visibile del brano in riproduzione (-1 se non c'è). */
+    fun posizioneInRiproduzione(): Int = visibili.indexOfFirst { it.value.uri.toString() == inRiproduzione }
 
     override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): Riga {
         val v = LayoutInflater.from(parent.context).inflate(R.layout.riga_brano, parent, false)
@@ -61,13 +78,13 @@ class BraniAdapter(
     }
 
     override fun onBindViewHolder(holder: Riga, position: Int) {
-        val brano = brani[position]
+        val (indice, brano) = visibili[position]
         val chiave = brano.uri.toString()
         val attivo = chiave == inRiproduzione
         val escluso = chiave in esclusi
 
         holder.numero.visibility = if (modalitaCoda) View.VISIBLE else View.GONE
-        holder.numero.text = "${position + 1}."
+        holder.numero.text = "${indice + 1}."
 
         holder.titolo.text = if (attivo) "♪ ${brano.titolo}" else brano.titolo
         holder.titolo.setTypeface(holder.carattereBase, if (attivo) Typeface.BOLD else Typeface.NORMAL)
@@ -88,11 +105,12 @@ class BraniAdapter(
         holder.escludi.isChecked = escluso
         holder.escludi.setOnCheckedChangeListener { _, spuntato -> allaSpunta(brano, spuntato) }
 
-        holder.itemView.setOnClickListener {
-            val pos = holder.bindingAdapterPosition
-            if (pos != RecyclerView.NO_POSITION) alTocco(pos)
+        holder.itemView.setOnClickListener { alTocco(indice) }
+        holder.itemView.setOnLongClickListener {
+            allaPressioneLunga(indice)
+            true
         }
     }
 
-    override fun getItemCount() = brani.size
+    override fun getItemCount() = visibili.size
 }

@@ -43,6 +43,15 @@
             android:layout_height="wrap_content"
             android:textAppearance="?attr/textAppearanceBodySmall" />
 
+        <!-- Avanzamento dell'analisi del volume (nascosto quando ha finito) -->
+        <TextView
+            android:id="@+id/testoAnalisi"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:textAppearance="?attr/textAppearanceBodySmall"
+            android:textColor="@color/oro"
+            android:visibility="gone" />
+
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="wrap_content"

@@ -2,6 +2,17 @@
 <menu xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:app="http://schemas.android.com/apk/res-auto">
     <item
+        android:id="@+id/menu_cerca"
+        android:icon="@drawable/ic_cerca"
+        android:title="@string/cerca"
+        app:actionViewClass="androidx.appcompat.widget.SearchView"
+        app:showAsAction="always|collapseActionView" />
+    <item
+        android:id="@+id/menu_volume"
+        android:checkable="true"
+        android:title="@string/volume_uniforme"
+        app:showAsAction="never" />
+    <item
         android:id="@+id/menu_cartella"
         android:title="@string/cambia_cartella"
         app:showAsAction="never" />

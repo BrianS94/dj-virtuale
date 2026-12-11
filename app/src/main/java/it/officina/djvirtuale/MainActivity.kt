@@ -15,6 +15,7 @@ import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.widget.SearchView
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
@@ -26,10 +27,12 @@ import androidx.media3.session.SessionToken
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
 import com.google.android.material.appbar.MaterialToolbar
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.materialswitch.MaterialSwitch
 import com.google.android.material.tabs.TabLayout
 import com.google.common.util.concurrent.ListenableFuture
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import kotlin.random.Random
@@ -41,6 +44,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var pulsanteCartella: Button
     private var nomeCartella: String? = null
     private lateinit var testoConteggio: TextView
+    private lateinit var testoAnalisi: TextView
     private lateinit var testoInRiproduzione: TextView
     private lateinit var testoModalita: TextView
     private lateinit var testoSuggerimento: TextView
@@ -68,6 +72,7 @@ class MainActivity : AppCompatActivity() {
     private var ultimoBrano: String? = null
     private var trascinandoBarra = false
     private val gestoreTempo = Handler(Looper.getMainLooper())
+    private var lavoroAnalisi: Job? = null
 
     private val sceltaCartella =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -87,6 +92,7 @@ class MainActivity : AppCompatActivity() {
 
         pulsanteCartella = findViewById(R.id.pulsanteCartella)
         testoConteggio = findViewById(R.id.testoConteggio)
+        testoAnalisi = findViewById(R.id.testoAnalisi)
         testoInRiproduzione = findViewById(R.id.testoInRiproduzione)
         testoModalita = findViewById(R.id.testoModalita)
         testoSuggerimento = findViewById(R.id.testoSuggerimento)
@@ -108,13 +114,18 @@ class MainActivity : AppCompatActivity() {
         adapterBrani = BraniAdapter(
             modalitaCoda = false,
             alTocco = { pos -> toccoSuBrano(pos) },
+            allaPressioneLunga = { pos -> brani.getOrNull(pos)?.let { anticipa(it) } },
             allaSpunta = { brano, spuntato -> cambiaEsclusione(brano, spuntato) }
         )
         elencoBrani.layoutManager = LinearLayoutManager(this)
         elencoBrani.adapter = adapterBrani
 
         // Elenco "Ordine di riproduzione"
-        adapterCoda = BraniAdapter(modalitaCoda = true, alTocco = { pos -> toccoSuCoda(pos) })
+        adapterCoda = BraniAdapter(
+            modalitaCoda = true,
+            alTocco = { pos -> toccoSuCoda(pos) },
+            allaPressioneLunga = { pos -> anticipaDallaCoda(pos) }
+        )
         elencoCoda.layoutManager = LinearLayoutManager(this)
         elencoCoda.adapter = adapterCoda
 
@@ -173,18 +184,36 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    // Menu (⋮) in alto a destra: qui si cambia la cartella, operazione che si fa di rado.
+    // Barra in alto: lente per cercare; nel menu (⋮) volume uniforme e cambio cartella.
     override fun onCreateOptionsMenu(menu: Menu): Boolean {
         menuInflater.inflate(R.menu.menu_principale, menu)
+        menu.findItem(R.id.menu_volume).isChecked = Volume.attivo(this)
+        val ricerca = menu.findItem(R.id.menu_cerca).actionView as SearchView
+        ricerca.queryHint = getString(R.string.cerca)
+        ricerca.setOnQueryTextListener(object : SearchView.OnQueryTextListener {
+            override fun onQueryTextSubmit(testo: String): Boolean {
+                ricerca.clearFocus() // chiude la tastiera
+                return true
+            }
+            override fun onQueryTextChange(testo: String): Boolean {
+                adapterBrani.impostaFiltro(testo)
+                adapterCoda.impostaFiltro(testo)
+                return true
+            }
+        })
         return true
     }
 
     override fun onOptionsItemSelected(item: MenuItem): Boolean {
-        if (item.itemId == R.id.menu_cartella) {
-            sceltaCartella.launch(null)
-            return true
+        when (item.itemId) {
+            R.id.menu_cartella -> sceltaCartella.launch(null)
+            R.id.menu_volume -> {
+                item.isChecked = !item.isChecked
+                Volume.impostazioni(this).edit().putBoolean(Volume.CHIAVE_ATTIVO, item.isChecked).apply()
+            }
+            else -> return super.onOptionsItemSelected(item)
         }
-        return super.onOptionsItemSelected(item)
+        return true
     }
 
     override fun onStart() {
@@ -256,6 +285,33 @@ class MainActivity : AppCompatActivity() {
             aggiornaConteggio()
             aggiornaStato()
             scorriAlBranoInRiproduzione()
+            analizzaVolumi()
+        }
+    }
+
+    /**
+     * Misura il volume dei brani non ancora analizzati, uno alla volta, in sottofondo.
+     * Ogni brano si analizza una sola volta: la misura resta salvata sul telefono.
+     * Se l'app viene chiusa a metà, la volta dopo riprende da dove era arrivata.
+     */
+    private fun analizzaVolumi() {
+        lavoroAnalisi?.cancel()
+        val daAnalizzare = brani.filter { Volume.lufs(this, it.uri.toString()) == null }
+        if (daAnalizzare.isEmpty()) {
+            testoAnalisi.visibility = View.GONE
+            return
+        }
+        lavoroAnalisi = lifecycleScope.launch {
+            testoAnalisi.visibility = View.VISIBLE
+            daAnalizzare.forEachIndexed { i, brano ->
+                testoAnalisi.text = getString(R.string.analisi_volume, i + 1, daAnalizzare.size)
+                val lufs = withContext(Dispatchers.Default) {
+                    AnalisiVolume.misura(this@MainActivity, brano.uri)
+                }
+                // Se un brano non si riesce a misurare, lo segniamo come "nessuna correzione".
+                Volume.salva(this@MainActivity, brano.uri.toString(), lufs ?: Volume.RIFERIMENTO_LUFS)
+            }
+            testoAnalisi.visibility = View.GONE
         }
     }
 
@@ -393,6 +449,69 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
+    /**
+     * Anticipo: il brano diventa il prossimo e viene tolto dal suo posto nella coda,
+     * così non viene suonato due volte nella stessa serata.
+     */
+    private fun anticipa(brano: Brano) {
+        val c = controller ?: return
+        if (eEscluso(brano)) {
+            Toast.makeText(this, getString(R.string.brano_escluso), Toast.LENGTH_LONG).show()
+            return
+        }
+        if (c.mediaItemCount == 0) {
+            toccoSuBrano(brani.indexOf(brano)) // niente in coda: lo facciamo partire subito
+            return
+        }
+        val chiave = brano.uri.toString()
+        val indice = (0 until c.mediaItemCount).firstOrNull { c.getMediaItemAt(it).mediaId == chiave }
+        val attuale = c.currentMediaItemIndex
+        when {
+            indice == null -> {
+                c.addMediaItem(attuale + 1, creaElemento(brano))
+                avvisaAnticipato(brano)
+            }
+            indice == attuale ->
+                Toast.makeText(this, getString(R.string.gia_in_riproduzione), Toast.LENGTH_SHORT).show()
+            indice == attuale + 1 ->
+                Toast.makeText(this, getString(R.string.gia_prossimo), Toast.LENGTH_SHORT).show()
+            indice > attuale -> {
+                c.moveMediaItem(indice, attuale + 1)
+                avvisaAnticipato(brano)
+            }
+            else -> {
+                // Già suonato in questa serata: chiediamo conferma prima di risuonarlo.
+                MaterialAlertDialogBuilder(this)
+                    .setTitle(R.string.gia_suonato_titolo)
+                    .setMessage(getString(R.string.gia_suonato_testo, brano.titolo))
+                    .setPositiveButton(R.string.si_risuona) { _, _ ->
+                        val cc = controller ?: return@setPositiveButton
+                        val i = (0 until cc.mediaItemCount).firstOrNull { cc.getMediaItemAt(it).mediaId == chiave }
+                            ?: return@setPositiveButton
+                        // Togliendolo da prima, il brano in corso scala di uno: rimetterlo
+                        // alla posizione attuale lo mette subito dopo il brano in corso.
+                        if (i < cc.currentMediaItemIndex) {
+                            cc.moveMediaItem(i, cc.currentMediaItemIndex)
+                            avvisaAnticipato(brano)
+                        }
+                    }
+                    .setNegativeButton(R.string.annulla, null)
+                    .show()
+            }
+        }
+    }
+
+    private fun anticipaDallaCoda(posizione: Int) {
+        val c = controller ?: return
+        if (posizione !in 0 until c.mediaItemCount) return
+        val elemento = c.getMediaItemAt(posizione)
+        anticipa(Brano(elemento.mediaMetadata.title?.toString() ?: "", Uri.parse(elemento.mediaId)))
+    }
+
+    private fun avvisaAnticipato(brano: Brano) {
+        Toast.makeText(this, getString(R.string.anticipato, brano.titolo), Toast.LENGTH_SHORT).show()
+    }
+
     /** Tocco su un brano della scheda "Ordine di riproduzione". */
     private fun toccoSuCoda(posizione: Int) {
         val c = controller ?: return
@@ -409,7 +528,7 @@ class MainActivity : AppCompatActivity() {
         elencoCoda.visibility = if (coda) View.VISIBLE else View.GONE
         testoSuggerimento.text = getString(
             when {
-                coda && adapterCoda.itemCount == 0 -> R.string.coda_vuota
+                coda && (controller?.mediaItemCount ?: 0) == 0 -> R.string.coda_vuota
                 coda -> R.string.suggerimento_coda
                 esclusioniAttive -> R.string.suggerimento_brani
                 else -> R.string.suggerimento_brani_disattivo
