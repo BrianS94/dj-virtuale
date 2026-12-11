@@ -305,8 +305,8 @@ class MainActivity : AppCompatActivity() {
 
     /**
      * Se la musica è già caricata nel lettore, toglie i brani appena esclusi
-     * e aggiunge in fondo alla coda quelli appena riammessi (mescolati tra loro
-     * se la riproduzione è casuale), senza interrompere il brano in corso
+     * e aggiunge quelli appena riammessi (in casuale: mescolati tra i brani che
+     * restano da suonare; in ordine: in fondo), senza interrompere il brano in corso
      * (a meno che sia proprio quello appena escluso).
      */
     private fun sincronizzaCoda() {
@@ -325,9 +325,20 @@ class MainActivity : AppCompatActivity() {
             val id = c.getMediaItemAt(i).mediaId
             if (id !in chiaviDesiderate) c.removeMediaItem(i) else presenti.add(id)
         }
-        var daAggiungere = desiderati.filter { it.uri.toString() !in presenti }
-        if (casuale) daAggiungere = daAggiungere.shuffled()
-        if (daAggiungere.isNotEmpty()) c.addMediaItems(daAggiungere.map { creaElemento(it) })
+        val daAggiungere = desiderati.filter { it.uri.toString() !in presenti }
+        if (daAggiungere.isEmpty()) return
+        if (casuale) {
+            // Ogni brano riammesso va in un punto a caso tra quelli che restano da suonare
+            // (dopo il brano in corso): così si mescolano con i rimanenti.
+            val attuale = c.currentMediaItemIndex.coerceAtLeast(0)
+            for (brano in daAggiungere.shuffled()) {
+                val punto = Random.nextInt(attuale + 1, c.mediaItemCount + 1)
+                c.addMediaItem(punto, creaElemento(brano))
+            }
+        } else {
+            // In ordine: in fondo alla coda.
+            c.addMediaItems(daAggiungere.map { creaElemento(it) })
+        }
     }
 
     private fun avvisaListaVuota() {
