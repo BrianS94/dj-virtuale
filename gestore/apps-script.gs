@@ -117,7 +117,7 @@ var CANZONI_DEL_TELEFONO = [
 ];
 
 // ------------------------------------------------------------
-// DA ESEGUIRE UNA VOLTA SOLA: in Apps Script scegli "configura" dal menu in alto e premi ▶ Esegui.
+// DA ESEGUIRE UNA VOLTA (si può rieseguire senza problemi): in Apps Script scegli "configura" dal menu in alto e premi ▶ Esegui.
 // Prepara le colonne, compila i nomi file delle approvate e attiva lo spostamento automatico.
 // ------------------------------------------------------------
 function configura() {
@@ -133,8 +133,13 @@ function configura() {
   ok.setFrozenRows(1);
   importaCanzoniDelTelefono(ok);
   for (var r = 2; r <= ok.getLastRow(); r++) {
-    if (String(ok.getRange(r, COL_TITOLO).getValue()).trim() && !String(ok.getRange(r, COL_NOME_FILE).getValue()).trim()) {
+    if (!String(ok.getRange(r, COL_TITOLO).getValue()).trim()) continue;
+    var nomeFile = String(ok.getRange(r, COL_NOME_FILE).getValue()).trim();
+    if (!nomeFile) {
       completaRiga(ok, r, false);
+    } else {
+      // Rieseguendo "configura" si aggiorna solo la colonna YouTube.
+      ok.getRange(r, COL_CERCA).setValue(linkYouTube(String(ok.getRange(r, COL_LINK).getValue()).trim(), nomeFile));
     }
   }
 
