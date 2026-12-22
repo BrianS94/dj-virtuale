@@ -49,3 +49,15 @@ jobs:
             Modifica: ${{ github.event.head_commit.message }}
           files: dj-virtuale.apk
           make_latest: true
+
+      # Pull request: l'APK di prova va in una pre-release a parte, senza toccare l'ultima versione.
+      - name: Pubblica la versione di prova
+        if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: prova
+          name: DJ virtuale - versione di prova (0.1.${{ github.run_number }})
+          body: "Versione in prova: ${{ github.event.pull_request.html_url }}"
+          files: dj-virtuale.apk
+          prerelease: true
+          make_latest: false
