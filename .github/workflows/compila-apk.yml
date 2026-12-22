@@ -4,6 +4,7 @@ name: Compila APK
 on:
   push:
     branches: [main]
+  pull_request: # versione di prova: compila l'APK ma non pubblica la Release
   workflow_dispatch:
 
 permissions:
@@ -38,6 +39,7 @@ jobs:
           path: dj-virtuale.apk
 
       - name: Pubblica la versione (Release) da scaricare dal telefono
+        if: github.ref == 'refs/heads/main'
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v0.1.${{ github.run_number }}

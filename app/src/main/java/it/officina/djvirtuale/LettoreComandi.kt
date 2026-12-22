@@ -13,7 +13,7 @@ import java.util.Locale
  * Molte auto mandano "avanti veloce" / "indietro veloce" invece di "brano successivo / precedente":
  * qui li trasformiamo sempre in cambio di brano. Anche "indietro" va sempre al brano precedente
  * (non ricomincia il brano in corso). Ogni comando ricevuto viene annotato, così l'app può
- * mostrare l'ultimo arrivato (menu ⋮ → "Ultimo comando ricevuto") per capire cosa manda l'auto.
+ * mostrare gli ultimi arrivati (menu ⋮ → "Ultimi comandi ricevuti") per capire cosa manda l'auto.
  */
 class LettoreComandi(private val context: Context, lettore: Player) : ForwardingPlayer(lettore) {
 
@@ -40,12 +40,19 @@ class LettoreComandi(private val context: Context, lettore: Player) : Forwarding
 
     override fun isCommandAvailable(command: Int): Boolean = availableCommands.contains(command)
 
-    private fun annota(comando: String) {
-        val ora = SimpleDateFormat("HH:mm:ss", Locale.ITALY).format(Date())
-        Volume.impostazioni(context).edit().putString(CHIAVE, "$ora · $comando").apply()
-    }
+    private fun annota(comando: String) = annota(context, comando)
 
     companion object {
         const val CHIAVE = "ultimo_comando"
+        private const val QUANTI = 8
+
+        /** Aggiunge un comando in cima all'elenco degli ultimi ricevuti (uno per riga). */
+        @Synchronized
+        fun annota(context: Context, comando: String) {
+            val ora = SimpleDateFormat("HH:mm:ss", Locale.ITALY).format(Date())
+            val p = Volume.impostazioni(context)
+            val righe = listOf("$ora · $comando") + p.getString(CHIAVE, "").orEmpty().lines().filter { it.isNotBlank() }
+            p.edit().putString(CHIAVE, righe.take(QUANTI).joinToString("\n")).apply()
+        }
     }
 }

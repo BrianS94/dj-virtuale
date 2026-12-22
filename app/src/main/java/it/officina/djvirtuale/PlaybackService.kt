@@ -7,22 +7,31 @@ import android.media.audiofx.LoudnessEnhancer
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.session.LibraryResult
+import androidx.media3.session.MediaLibraryService
 import androidx.media3.session.MediaSession
-import androidx.media3.session.MediaSessionService
+import com.google.common.collect.ImmutableList
 import com.google.common.util.concurrent.Futures
 import com.google.common.util.concurrent.ListenableFuture
+import java.util.concurrent.Callable
+import java.util.concurrent.Executors
 import kotlin.math.pow
 import kotlin.math.roundToInt
 
 /**
  * Servizio che suona la musica anche quando l'app è chiusa o lo schermo è spento.
  * Mostra in automatico la notifica con i comandi (play, pausa, avanti, indietro).
+ * È un MediaLibraryService perché l'assistente del telefono (Gemini / Assistente Google)
+ * si collega solo alle app che offrono anche un "catalogo", pur vuoto come il nostro.
  */
-class PlaybackService : MediaSessionService() {
+class PlaybackService : MediaLibraryService() {
 
-    private var sessione: MediaSession? = null
+    private var sessione: MediaLibrarySession? = null
+    /** Per cercare i brani nella cartella senza bloccare il telefono. */
+    private val ricerche = Executors.newSingleThreadExecutor()
     private var lettore: ExoPlayer? = null
     /** Effetto di Android per alzare il volume oltre il 100% (per i brani registrati bassi). */
     private var amplificatore: LoudnessEnhancer? = null
@@ -64,21 +73,73 @@ class PlaybackService : MediaSessionService() {
         )
 
         // I comandi esterni (auto, cuffie, notifica) passano da LettoreComandi.
-        sessione = MediaSession.Builder(this, LettoreComandi(this, lettore))
+        sessione = MediaLibrarySession.Builder(this, LettoreComandi(this, lettore), rispondi)
             .setSessionActivity(apriApp)
-            .setCallback(object : MediaSession.Callback {
-                // I brani arrivano dall'app con il loro indirizzo nel "mediaId":
-                // qui lo trasformiamo nell'indirizzo da suonare.
-                override fun onAddMediaItems(
-                    mediaSession: MediaSession,
-                    controller: MediaSession.ControllerInfo,
-                    mediaItems: MutableList<MediaItem>
-                ): ListenableFuture<MutableList<MediaItem>> {
-                    val pronti = mediaItems.map { it.buildUpon().setUri(it.mediaId).build() }
-                    return Futures.immediateFuture(pronti.toMutableList())
-                }
-            })
             .build()
+    }
+
+    private val rispondi = object : MediaLibrarySession.Callback {
+
+        // I brani arrivano dall'app con il loro indirizzo nel "mediaId":
+        // qui lo trasformiamo nell'indirizzo da suonare.
+        override fun onAddMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>
+        ): ListenableFuture<MutableList<MediaItem>> {
+            val pronti = mediaItems.map { it.buildUpon().setUri(it.mediaId).build() }
+            return Futures.immediateFuture(pronti.toMutableList())
+        }
+
+        // Una richiesta a voce arriva come un solo elemento senza indirizzo, con il testo da cercare.
+        override fun onSetMediaItems(
+            mediaSession: MediaSession,
+            controller: MediaSession.ControllerInfo,
+            mediaItems: MutableList<MediaItem>,
+            startIndex: Int,
+            startPositionMs: Long
+        ): ListenableFuture<MediaSession.MediaItemsWithStartPosition> {
+            val richiesta = mediaItems.singleOrNull()
+                ?.takeIf { it.mediaId.isEmpty() && it.requestMetadata.mediaUri == null }
+                ?.requestMetadata
+                ?: return super.onSetMediaItems(mediaSession, controller, mediaItems, startIndex, startPositionMs)
+            val testo = ComandiVocali.testo(richiesta.searchQuery, richiesta.extras)
+            val coda = ComandiVocali.codaDi(mediaSession.player)
+            return Futures.submit(Callable {
+                // Se non troviamo nulla l'errore annulla la richiesta e la musica resta com'è.
+                val nuova = ComandiVocali.prepara(this@PlaybackService, testo, coda)
+                    ?: throw UnsupportedOperationException("Brano non trovato: $testo")
+                MediaSession.MediaItemsWithStartPosition(nuova.elementi, nuova.attuale, nuova.posizioneMs)
+            }, ricerche)
+        }
+
+        override fun onGetLibraryRoot(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            params: LibraryParams?
+        ): ListenableFuture<LibraryResult<MediaItem>> {
+            val radice = MediaItem.Builder()
+                .setMediaId("radice")
+                .setMediaMetadata(
+                    MediaMetadata.Builder()
+                        .setTitle(getString(R.string.app_name))
+                        .setIsBrowsable(true)
+                        .setIsPlayable(false)
+                        .build()
+                )
+                .build()
+            return Futures.immediateFuture(LibraryResult.ofItem(radice, params))
+        }
+
+        override fun onGetChildren(
+            session: MediaLibrarySession,
+            browser: MediaSession.ControllerInfo,
+            parentId: String,
+            page: Int,
+            pageSize: Int,
+            params: LibraryParams?
+        ): ListenableFuture<LibraryResult<ImmutableList<MediaItem>>> =
+            Futures.immediateFuture(LibraryResult.ofItemList(ImmutableList.of(), params))
     }
 
     private val cambioPreferenze = SharedPreferences.OnSharedPreferenceChangeListener { _, chiave ->
@@ -117,7 +178,7 @@ class PlaybackService : MediaSessionService() {
         }
     }
 
-    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaSession? = sessione
+    override fun onGetSession(controllerInfo: MediaSession.ControllerInfo): MediaLibrarySession? = sessione
 
     override fun onTaskRemoved(rootIntent: Intent?) {
         // Se l'app viene chiusa dalla lista delle app recenti e la musica è ferma,
@@ -131,6 +192,7 @@ class PlaybackService : MediaSessionService() {
     override fun onDestroy() {
         Volume.impostazioni(this).unregisterOnSharedPreferenceChangeListener(cambioPreferenze)
         Volume.misure(this).unregisterOnSharedPreferenceChangeListener(cambioPreferenze)
+        ricerche.shutdown()
         amplificatore?.release()
         amplificatore = null
         lettore = null

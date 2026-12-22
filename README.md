@@ -22,6 +22,7 @@ Il link porta sempre all'ultima versione. Ogni modifica al codice crea da sola u
   - `Volume.kt` misure salvate e impostazioni del volume uniforme (-14 LUFS)
   - `LettoreCartella.kt` ricerca dei file audio nella cartella
   - `RinominaFile.kt` rinomina dei file in "Canzone - Artista" secondo `app/src/main/assets/nomi_puliti.tsv`
+  - `ComandiVocali.kt` e `RicercaTitoli.kt` brano chiesto a voce ("riproduci … su DJ virtuale")
   - `BraniAdapter.kt` elenchi dei brani (con filtro di ricerca)
 - `app/firma-debug.jks` è una chiave di firma di prova, salvata apposta nel repository così ogni nuova versione si installa sopra la precedente.
 

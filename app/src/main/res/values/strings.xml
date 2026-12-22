@@ -64,6 +64,7 @@
     <string name="gestore_tutto_ok">Tutte le canzoni approvate sono già sul telefono</string>
     <string name="gestore_da_scaricare">Approvate nel gestore ma non ancora sul telefono · tocca per aprirle su YouTube, tieni premuto per copiare il nome del file</string>
     <string name="nome_copiato">Nome copiato: usalo per salvare il file</string>
-    <string name="ultimo_comando">Ultimo comando ricevuto</string>
+    <string name="ultimo_comando">Ultimi comandi ricevuti</string>
     <string name="nessun_comando">Nessun comando ricevuto finora</string>
+    <string name="voce_non_trovato">Non trovo «%1$s» tra i brani (o è escluso)</string>
 </resources>
