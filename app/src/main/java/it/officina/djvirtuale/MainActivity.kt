@@ -1,5 +1,6 @@
 package it.officina.djvirtuale
 
+import android.app.SearchManager
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.ComponentName
@@ -8,6 +9,7 @@ import android.net.Uri
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.provider.MediaStore
 import android.view.Menu
 import android.view.MenuItem
 import android.view.View
@@ -22,7 +24,6 @@ import androidx.core.content.ContextCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.C
 import androidx.media3.common.MediaItem
-import androidx.media3.common.MediaMetadata
 import androidx.media3.common.Player
 import androidx.media3.session.MediaController
 import androidx.media3.session.SessionToken
@@ -83,6 +84,8 @@ class MainActivity : AppCompatActivity() {
     private var lavoroAnalisi: Job? = null
     /** Vero se dopo la scelta della cartella dobbiamo proseguire con la rinomina dei file. */
     private var rinominaDopoScelta = false
+    /** Brano chiesto a voce, in attesa che il lettore sia collegato. */
+    private var richiestaVocale: String? = null
 
     private val sceltaCartella =
         registerForActivityResult(ActivityResultContracts.OpenDocumentTree()) { uri ->
@@ -95,7 +98,7 @@ class MainActivity : AppCompatActivity() {
                 } catch (e: SecurityException) {
                     contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 }
-                preferenze.edit().putString(CHIAVE_CARTELLA, uri.toString()).apply()
+                preferenze.edit().putString(Impostazioni.CARTELLA, uri.toString()).apply()
                 caricaBrani(uri, poiRinomina = rinominaDopoScelta)
             }
             rinominaDopoScelta = false
@@ -125,9 +128,9 @@ class MainActivity : AppCompatActivity() {
         elencoDaScaricare = findViewById(R.id.elencoDaScaricare)
 
         // Impostazioni salvate sul telefono
-        esclusi = (preferenze.getStringSet(CHIAVE_ESCLUSI, emptySet()) ?: emptySet()).toMutableSet()
-        esclusioniAttive = preferenze.getBoolean(CHIAVE_ESCLUSIONI_ATTIVE, true)
-        casuale = preferenze.getBoolean(CHIAVE_CASUALE, false)
+        esclusi = (preferenze.getStringSet(Impostazioni.ESCLUSI, emptySet()) ?: emptySet()).toMutableSet()
+        esclusioniAttive = preferenze.getBoolean(Impostazioni.ESCLUSIONI_ATTIVE, true)
+        casuale = preferenze.getBoolean(Impostazioni.CASUALE, false)
 
         // Elenco "Tutti i brani"
         adapterBrani = BraniAdapter(
@@ -184,7 +187,7 @@ class MainActivity : AppCompatActivity() {
         interruttoreEsclusioni.isChecked = esclusioniAttive
         interruttoreEsclusioni.setOnCheckedChangeListener { _, attivo ->
             esclusioniAttive = attivo
-            preferenze.edit().putBoolean(CHIAVE_ESCLUSIONI_ATTIVE, attivo).apply()
+            preferenze.edit().putBoolean(Impostazioni.ESCLUSIONI_ATTIVE, attivo).apply()
             esclusioniCambiate()
             mostraScheda()
         }
@@ -214,6 +217,7 @@ class MainActivity : AppCompatActivity() {
         })
 
         mostraScheda()
+        if (savedInstanceState == null) leggiRichiestaVocale(intent)
 
         val salvata = cartellaSalvata()
         if (salvata != null && haPermesso(salvata)) {
@@ -249,9 +253,11 @@ class MainActivity : AppCompatActivity() {
             R.id.menu_copia_elenco -> copiaElenco()
             R.id.menu_rinomina -> chiediRinomina()
             R.id.menu_gestore -> aggiornaDalGestore()
-            R.id.menu_ultimo_comando -> avviso(
-                preferenze.getString(LettoreComandi.CHIAVE, null) ?: getString(R.string.nessun_comando), lungo = true
-            )
+            R.id.menu_ultimo_comando -> MaterialAlertDialogBuilder(this)
+                .setTitle(R.string.ultimo_comando)
+                .setMessage(preferenze.getString(LettoreComandi.CHIAVE, null) ?: getString(R.string.nessun_comando))
+                .setPositiveButton(R.string.ok, null)
+                .show()
             R.id.menu_volume -> {
                 item.isChecked = !item.isChecked
                 Volume.impostazioni(this).edit().putBoolean(Volume.CHIAVE_ATTIVO, item.isChecked).apply()
@@ -273,8 +279,41 @@ class MainActivity : AppCompatActivity() {
             ultimoBrano = null
             aggiornaCoda()
             aggiornaStato()
+            eseguiRichiestaVocale()
         }, ContextCompat.getMainExecutor(this))
         gestoreTempo.post(aggiornaTempo)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        leggiRichiestaVocale(intent)
+        eseguiRichiestaVocale()
+    }
+
+    // ---------------- Comandi vocali ----------------
+
+    /** L'assistente può aprire l'app chiedendo un brano ("riproduci … su DJ virtuale"). */
+    private fun leggiRichiestaVocale(intent: Intent) {
+        if (intent.action != MediaStore.INTENT_ACTION_MEDIA_PLAY_FROM_SEARCH) return
+        richiestaVocale = ComandiVocali.testo(intent.getStringExtra(SearchManager.QUERY), intent.extras)
+    }
+
+    private fun eseguiRichiestaVocale() {
+        val c = controller ?: return
+        val testo = richiestaVocale ?: return
+        richiestaVocale = null
+        val coda = ComandiVocali.codaDi(c)
+        lifecycleScope.launch {
+            val nuova = withContext(Dispatchers.IO) { ComandiVocali.prepara(this@MainActivity, testo, coda) }
+            if (nuova == null) {
+                avviso(getString(R.string.voce_non_trovato, testo), lungo = true)
+                return@launch
+            }
+            val attivo = controller ?: return@launch
+            attivo.setMediaItems(nuova.elementi, nuova.attuale, nuova.posizioneMs)
+            attivo.prepare()
+            attivo.play()
+        }
     }
 
     override fun onStop() {
@@ -407,7 +446,7 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- Rinomina dei file in "Canzone - Artista" ----------------
 
-    private fun cartellaSalvata(): Uri? = preferenze.getString(CHIAVE_CARTELLA, null)?.let { Uri.parse(it) }
+    private fun cartellaSalvata(): Uri? = preferenze.getString(Impostazioni.CARTELLA, null)?.let { Uri.parse(it) }
 
     private fun puoScrivere(uri: Uri): Boolean =
         contentResolver.persistedUriPermissions.any { it.uri == uri && it.isWritePermission }
@@ -537,7 +576,7 @@ class MainActivity : AppCompatActivity() {
     }
 
     private fun salvaEsclusi() {
-        preferenze.edit().putStringSet(CHIAVE_ESCLUSI, HashSet(esclusi)).apply()
+        preferenze.edit().putStringSet(Impostazioni.ESCLUSI, HashSet(esclusi)).apply()
     }
 
     /** Dopo una spunta o un cambio dell'interruttore: aggiorna elenco, conteggio e coda. */
@@ -577,11 +616,11 @@ class MainActivity : AppCompatActivity() {
             val attuale = c.currentMediaItemIndex.coerceAtLeast(0)
             for (brano in daAggiungere.shuffled()) {
                 val punto = Random.nextInt(attuale + 1, c.mediaItemCount + 1)
-                c.addMediaItem(punto, creaElemento(brano))
+                c.addMediaItem(punto, brano.elemento())
             }
         } else {
             // In ordine: in fondo alla coda.
-            c.addMediaItems(daAggiungere.map { creaElemento(it) })
+            c.addMediaItems(daAggiungere.map { it.elemento() })
         }
     }
 
@@ -604,13 +643,6 @@ class MainActivity : AppCompatActivity() {
         Toast.makeText(this, testo, if (lungo) Toast.LENGTH_LONG else Toast.LENGTH_SHORT).show()
     }
 
-    private fun creaElemento(brano: Brano): MediaItem =
-        MediaItem.Builder()
-            .setMediaId(brano.uri.toString())
-            .setUri(brano.uri)
-            .setMediaMetadata(MediaMetadata.Builder().setTitle(brano.titolo).build())
-            .build()
-
     /** Pulsanti "In ordine" e "Casuale": in ordine dal primo brano, in casuale da uno a caso. */
     private fun avvia(casuale: Boolean) {
         val coda = braniDaSuonare()
@@ -628,11 +660,11 @@ class MainActivity : AppCompatActivity() {
     private fun suona(coda: List<Brano>, posizione: Int, casuale: Boolean) {
         val c = controller ?: return
         this.casuale = casuale
-        preferenze.edit().putBoolean(CHIAVE_CASUALE, casuale).apply()
+        preferenze.edit().putBoolean(Impostazioni.CASUALE, casuale).apply()
         val primo = coda[posizione]
         val ordine = if (casuale) listOf(primo) + (coda - primo).shuffled() else coda
         c.shuffleModeEnabled = false // il mescolamento lo facciamo noi qui sopra
-        c.setMediaItems(ordine.map { creaElemento(it) }, if (casuale) 0 else posizione, 0L)
+        c.setMediaItems(ordine.map { it.elemento() }, if (casuale) 0 else posizione, 0L)
         c.prepare()
         c.play()
         // Mostriamo subito l'ordine scelto.
@@ -677,7 +709,7 @@ class MainActivity : AppCompatActivity() {
         val attuale = c.currentMediaItemIndex
         when {
             indice == null -> {
-                c.addMediaItem(attuale + 1, creaElemento(brano))
+                c.addMediaItem(attuale + 1, brano.elemento())
                 avvisaAnticipato(brano)
             }
             indice == attuale ->
@@ -821,12 +853,6 @@ class MainActivity : AppCompatActivity() {
     }
 
     private companion object {
-        // Nomi delle impostazioni salvate sul telefono
-        const val CHIAVE_CARTELLA = "cartella"
-        const val CHIAVE_ESCLUSI = "esclusi"
-        const val CHIAVE_ESCLUSIONI_ATTIVE = "esclusioni_attive"
-        const val CHIAVE_CASUALE = "casuale"
-
         // Schede in alto
         const val SCHEDA_BRANI = 0
         const val SCHEDA_CODA = 1

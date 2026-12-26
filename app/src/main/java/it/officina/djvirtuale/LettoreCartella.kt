@@ -3,9 +3,19 @@ package it.officina.djvirtuale
 import android.content.Context
 import android.net.Uri
 import android.provider.DocumentsContract
+import androidx.media3.common.MediaItem
+import androidx.media3.common.MediaMetadata
 
 /** Un brano trovato nella cartella. [estensione] è per esempio ".mp3" (vuota se non nota). */
-data class Brano(val titolo: String, val uri: Uri, val estensione: String = "")
+data class Brano(val titolo: String, val uri: Uri, val estensione: String = "") {
+    /** Il brano come elemento della coda del lettore. */
+    fun elemento(): MediaItem =
+        MediaItem.Builder()
+            .setMediaId(uri.toString())
+            .setUri(uri)
+            .setMediaMetadata(MediaMetadata.Builder().setTitle(titolo).build())
+            .build()
+}
 
 /**
  * Cerca tutti i file audio nella cartella scelta, sottocartelle comprese.
