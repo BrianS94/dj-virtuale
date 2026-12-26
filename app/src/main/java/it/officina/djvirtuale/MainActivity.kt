@@ -252,7 +252,7 @@ class MainActivity : AppCompatActivity() {
             R.id.menu_cartella -> sceltaCartella.launch(null)
             R.id.menu_copia_elenco -> copiaElenco()
             R.id.menu_rinomina -> chiediRinomina()
-            R.id.menu_gestore -> controllaGestore()
+            R.id.menu_gestore -> aggiornaDalGestore()
             R.id.menu_ultimo_comando -> MaterialAlertDialogBuilder(this)
                 .setTitle(R.string.ultimo_comando)
                 .setMessage(preferenze.getString(LettoreComandi.CHIAVE, null) ?: getString(R.string.nessun_comando))
@@ -389,6 +389,12 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------- Gestore delle richieste ----------------
 
+    /** Dal menu: rilegge prima la cartella, così contano anche i file appena scaricati. */
+    private fun aggiornaDalGestore() {
+        val cartella = cartellaSalvata()
+        if (cartella != null && haPermesso(cartella)) caricaBrani(cartella) else controllaGestore()
+    }
+
     /**
      * Legge dal foglio del gestore le canzoni approvate, mostra quelle che mancano sul telefono
      * e comunica al foglio quali ci sono già ("Sul telefono: sì").
@@ -406,7 +412,10 @@ class MainActivity : AppCompatActivity() {
             } else {
                 val (presenti, mancanti) = approvate.partition { Gestore.chiave(it.titolo) in titoliLocali }
                 daScaricare = mancanti
-                launch(Dispatchers.IO) { Gestore.segnalaSulTelefono(presenti.map { it.titolo }) }
+                // Senza brani (cartella non leggibile) non si scrive nulla, per non segnare tutto "no".
+                if (titoliLocali.isNotEmpty()) {
+                    launch(Dispatchers.IO) { Gestore.segnalaSulTelefono(presenti.map { it.titolo }) }
+                }
             }
             val elenco = daScaricare.orEmpty()
             adapterDaScaricare.impostaBrani(elenco.map { Brano(it.titolo, Uri.EMPTY) })

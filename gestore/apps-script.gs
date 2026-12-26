@@ -5,11 +5,11 @@
 //
 // Cosa fa:
 // 1. Il sito (playlist-hangar) aggiunge le richieste nella scheda "Da approvare".
-// 2. Spunti la casella "Approva" (colonna E) → la riga passa da sola in "Approvate",
+// 2. Spunti la casella "Approva" → qualche secondo dopo l'ultima spunta tutte le righe
+//    spuntate passano insieme in "Approvate" (puoi spuntarne quante vuoi di fila),
 //    con il nome file suggerito "Canzone - Artista", e ti arriva un'email con il link YouTube.
 //    (Funziona anche se incolli a mano una riga in "Approvate".)
 // 3. Il DJ virtuale legge le approvate e scrive "Sul telefono: sì/no".
-// La colonna D di "Da approvare" (le tue note, es. "già controllate") non viene toccata.
 // ============================================================
 
 var SCHEDA_DA_APPROVARE = "Da approvare";
@@ -21,6 +21,9 @@ var DA_COL_RICHIESTA = 3;
 // "Approvate": A Titolo, B Link, C Nome file, D Sul telefono, E YouTube (link del video o ricerca)
 var INTESTAZIONI_APPROVATE = ["Titolo", "Link", "Nome file (Canzone - Artista)", "Sul telefono", "YouTube"];
 var COL_TITOLO = 1, COL_LINK = 2, COL_NOME_FILE = 3, COL_SUL_TELEFONO = 4, COL_CERCA = 5;
+
+// Secondi di attesa dopo l'ultima spunta: finché continui a spuntare, le righe non si muovono.
+var ATTESA_SPUNTE_SECONDI = 5;
 
 // Nomi file già presenti sul telefono per le canzoni approvate finora (preparati da Claude).
 var NOMI_GIA_PRONTI = {
@@ -126,13 +129,14 @@ function configura() {
   var da = trovaScheda(SCHEDA_DA_APPROVARE) || ss.getSheets()[0];
   var colApprova = colonnaApprova(da);
   da.getRange(1, colApprova).setValue("Approva").setFontWeight("bold");
-  if (da.getLastRow() > 1) da.getRange(2, colApprova, da.getLastRow() - 1, 1).insertCheckboxes();
+  mettiCaselle(da, colApprova);
 
   var ok = trovaScheda(SCHEDA_APPROVATE) || ss.insertSheet(SCHEDA_APPROVATE);
   // Riga di intestazione (la scheda finora non l'aveva)
   if (String(ok.getRange(1, 1).getValue()).trim() !== INTESTAZIONI_APPROVATE[0]) ok.insertRowBefore(1);
   ok.getRange(1, 1, 1, INTESTAZIONI_APPROVATE.length).setValues([INTESTAZIONI_APPROVATE]).setFontWeight("bold");
   ok.setFrozenRows(1);
+  sistemaRigheRovinate(ok);
   importaCanzoniDelTelefono(ok);
   for (var r = 2; r <= ok.getLastRow(); r++) {
     if (!String(ok.getRange(r, COL_TITOLO).getValue()).trim()) continue;
@@ -149,7 +153,24 @@ function configura() {
     if (t.getHandlerFunction() === "quandoModificato") ScriptApp.deleteTrigger(t);
   });
   ScriptApp.newTrigger("quandoModificato").forSpreadsheet(ss).onEdit().create();
+  // Sposta anche le righe rimaste spuntate ma mai passate in "Approvate".
+  spostaSpuntate();
   Logger.log("Configurazione completata");
+}
+
+/** Toglie le righe del tutto vuote in "Approvate" e rimette il titolo dove è rimasto solo il nome file. */
+function sistemaRigheRovinate(ok) {
+  if (ok.getLastRow() < 2) return;
+  var colonne = Math.max(ok.getLastColumn(), INTESTAZIONI_APPROVATE.length);
+  var righe = ok.getRange(2, 1, ok.getLastRow() - 1, colonne).getValues();
+  for (var i = righe.length - 1; i >= 0; i--) {
+    var vuota = righe[i].every(function (v) { return !String(v).trim(); });
+    if (vuota) {
+      ok.deleteRow(i + 2);
+    } else if (!String(righe[i][COL_TITOLO - 1]).trim() && String(righe[i][COL_NOME_FILE - 1]).trim()) {
+      ok.getRange(i + 2, COL_TITOLO).setValue(righe[i][COL_NOME_FILE - 1]);
+    }
+  }
 }
 
 /** Aggiunge in "Approvate" le canzoni del telefono che non ci sono ancora (confronto per link YouTube). */
@@ -189,8 +210,12 @@ function doPost(e) {
     if (!canzone) return risposta({ ok: false, errore: "Canzone vuota" });
 
     var da = trovaScheda(SCHEDA_DA_APPROVARE) || SpreadsheetApp.getActiveSpreadsheet().getSheets()[0];
-    da.appendRow([adesso(), nome || "—", canzone]);
-    da.getRange(da.getLastRow(), colonnaApprova(da)).insertCheckboxes();
+    var colApprova = colonnaApprova(da);
+    var riga = [adesso(), nome || "—", canzone];
+    while (riga.length < colApprova - 1) riga.push("");
+    riga.push(false);
+    da.appendRow(riga);
+    mettiCaselle(da, colApprova);
     return risposta({ ok: true });
   } catch (err) {
     return risposta({ ok: false, errore: err.message });
@@ -223,17 +248,14 @@ function quandoModificato(e) {
   // Spunta "Approva" in "Da approvare" → la riga passa tra le approvate.
   var colApprova = nome === SCHEDA_DA_APPROVARE.toLowerCase() ? colonnaApprova(scheda) : 0;
   if (colApprova && e.range.getColumn() <= colApprova && e.range.getLastColumn() >= colApprova) {
-    var ok = trovaScheda(SCHEDA_APPROVATE);
-    // Dal basso verso l'alto, così cancellare una riga non sposta le successive.
-    for (var riga = e.range.getLastRow(); riga >= Math.max(2, e.range.getRow()); riga--) {
-      if (scheda.getRange(riga, colApprova).getValue() !== true) continue;
-      var richiesta = String(scheda.getRange(riga, DA_COL_RICHIESTA).getValue()).trim();
-      var link = /^https?:\/\//i.test(richiesta) ? richiesta : "";
-      var titolo = link ? (infoVideo(link).titolo || richiesta) : richiesta;
-      ok.appendRow([titolo, link]);
-      completaRiga(ok, ok.getLastRow(), true);
-      scheda.deleteRow(riga);
-    }
+    // Ogni spunta fa partire questa funzione. Aspettiamo qualche secondo: se nel frattempo arriva
+    // un'altra spunta ci pensa quella, così solo l'ultima sposta tutte le righe insieme.
+    var memoria = PropertiesService.getScriptProperties();
+    var gettone = Utilities.getUuid();
+    memoria.setProperty("ultimaSpunta", gettone);
+    Utilities.sleep(ATTESA_SPUNTE_SECONDI * 1000);
+    if (memoria.getProperty("ultimaSpunta") !== gettone) return;
+    spostaSpuntate();
     return;
   }
 
@@ -248,11 +270,62 @@ function quandoModificato(e) {
   }
 }
 
+/**
+ * Sposta in "Approvate" tutte le righe spuntate di "Da approvare".
+ * Il lucchetto fa lavorare una sola esecuzione alla volta; le altre aspettano il loro turno.
+ */
+function spostaSpuntate() {
+  var lucchetto = LockService.getScriptLock();
+  lucchetto.waitLock(120000);
+  var spostate = [];
+  try {
+    var da = trovaScheda(SCHEDA_DA_APPROVARE);
+    var ok = trovaScheda(SCHEDA_APPROVATE);
+    righeSpuntate(da).forEach(function (r) {
+      var link = /^https?:\/\//i.test(r.richiesta) ? r.richiesta : "";
+      var info = link ? infoVideo(link) : {};
+      var titolo = info.titolo || r.richiesta;
+      var nomeFile = NOMI_GIA_PRONTI[titolo] || nomeSuggerito(titolo, link, info);
+      // La riga si ricerca di nuovo subito prima di spostarla: intanto il foglio può essere cambiato.
+      var attuale = righeSpuntate(da).filter(function (x) { return x.impronta === r.impronta; })[0];
+      if (!attuale) return;
+      // Prima si scrive la riga completa, poi si toglie la richiesta: così non si perde niente.
+      ok.appendRow([titolo, link, nomeFile, "no", linkYouTube(link, nomeFile)]);
+      da.deleteRow(attuale.riga);
+      SpreadsheetApp.flush();
+      spostate.push({ nomeFile: nomeFile, titolo: titolo, link: linkYouTube(link, nomeFile) });
+    });
+  } finally {
+    lucchetto.releaseLock();
+  }
+  spostate.forEach(function (c) { mandaEmail(c.nomeFile, c.titolo, c.link); });
+}
+
+/** Righe di "Da approvare" con la spunta e una canzone scritta; l'impronta le riconosce se cambiano posto. */
+function righeSpuntate(da) {
+  if (da.getLastRow() < 2) return [];
+  var colApprova = colonnaApprova(da);
+  var trovate = [];
+  da.getRange(2, 1, da.getLastRow() - 1, colApprova).getValues().forEach(function (r, i) {
+    var richiesta = String(r[DA_COL_RICHIESTA - 1]).trim();
+    if (r[colApprova - 1] !== true || !richiesta) return;
+    trovate.push({ riga: i + 2, richiesta: richiesta, impronta: r.slice(0, DA_COL_RICHIESTA).map(String).join("|") });
+  });
+  return trovate;
+}
+
+/** Mostra le caselle nella colonna "Approva" senza cancellare le spunte già messe. */
+function mettiCaselle(da, colApprova) {
+  if (da.getLastRow() < 2) return;
+  var regola = SpreadsheetApp.newDataValidation().requireCheckbox().build();
+  da.getRange(2, colApprova, da.getLastRow() - 1, 1).setDataValidation(regola);
+}
+
 /** Compila nome file, "Sul telefono" e link di ricerca; se richiesto manda l'email. */
 function completaRiga(scheda, riga, avvisa) {
   var titolo = String(scheda.getRange(riga, COL_TITOLO).getValue()).trim();
   var link = String(scheda.getRange(riga, COL_LINK).getValue()).trim();
-  var nomeFile = NOMI_GIA_PRONTI[titolo] || nomeSuggerito(titolo, link);
+  var nomeFile = NOMI_GIA_PRONTI[titolo] || nomeSuggerito(titolo, link, link ? infoVideo(link) : {});
   scheda.getRange(riga, COL_NOME_FILE).setValue(nomeFile);
   if (!String(scheda.getRange(riga, COL_SUL_TELEFONO).getValue()).trim()) scheda.getRange(riga, COL_SUL_TELEFONO).setValue("no");
   scheda.getRange(riga, COL_CERCA).setValue(linkYouTube(link, nomeFile));
@@ -263,10 +336,11 @@ function completaRiga(scheda, riga, avvisa) {
  * Nome file suggerito "Canzone - Artista". Per un link YouTube legge titolo e canale del video
  * (solo queste informazioni, nessun download); per un testo scritto a mano lo ripulisce soltanto.
  */
-function nomeSuggerito(titolo, link) {
-  var info = link ? infoVideo(link) : {};
+function nomeSuggerito(titolo, link, info) {
   var t = pulisci(info.titolo || titolo);
   var autore = pulisci(String(info.autore || "").replace(/\s*-\s*Topic$/i, ""));
+  // Una richiesta scritta a mano resta com'è: di solito è già "Canzone - Artista".
+  if (!link) return t;
   var parti = t.split(/\s+-\s+/);
   if (parti.length === 2) {
     // Di solito su YouTube è "Artista - Canzone": lo giriamo, a meno che l'artista sia già in fondo.
@@ -276,15 +350,23 @@ function nomeSuggerito(titolo, link) {
   return autore ? t + " - " + autore : t;
 }
 
+/** Titolo e canale di un video. Se YouTube è momentaneamente occupato si riprova, fino a 3 volte. */
 function infoVideo(link) {
-  try {
-    var r = UrlFetchApp.fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent(link), { muteHttpExceptions: true });
-    if (r.getResponseCode() !== 200) return {};
-    var j = JSON.parse(r.getContentText());
-    return { titolo: String(j.title || ""), autore: String(j.author_name || "") };
-  } catch (err) {
-    return {};
+  for (var tentativo = 1; tentativo <= 3; tentativo++) {
+    try {
+      var r = UrlFetchApp.fetch("https://www.youtube.com/oembed?format=json&url=" + encodeURIComponent(link), { muteHttpExceptions: true });
+      var codice = r.getResponseCode();
+      if (codice === 200) {
+        var j = JSON.parse(r.getContentText());
+        return { titolo: String(j.title || ""), autore: String(j.author_name || "") };
+      }
+      if (codice !== 429 && codice < 500) return {};
+    } catch (err) {
+      Logger.log("Titolo non letto (" + link + "): " + err.message);
+    }
+    if (tentativo < 3) Utilities.sleep(1000);
   }
+  return {};
 }
 
 /** Toglie le scritte tra parentesi (Official Video, Remastered, HD…) e gli spazi doppi. */
@@ -301,17 +383,22 @@ function linkYouTube(link, nomeFile) {
 function mandaEmail(nomeFile, richiesta, link) {
   var destinatario = Session.getEffectiveUser().getEmail();
   if (!destinatario) return;
-  MailApp.sendEmail({
-    to: destinatario,
-    subject: "🎵 Nuova canzone approvata: " + nomeFile,
-    htmlBody:
-      "<p>Hai approvato <b>" + nomeFile + "</b>.</p>" +
-      "<p>Richiesta originale: " + richiesta + "</p>" +
-      "<p>▶ <a href='" + link + "'>Apri su YouTube</a></p>" +
-      "<p>Salva il file con il nome <b>" + nomeFile + "</b> nella cartella della musica: " +
-      "il DJ virtuale lo riconoscerà e segnerà «Sul telefono: sì». " +
-      "Se preferisci un altro nome, correggilo nella colonna «Nome file» del foglio.</p>"
-  });
+  // Se l'email non parte (es. limite giornaliero di Google) la canzone è comunque già salvata.
+  try {
+    MailApp.sendEmail({
+      to: destinatario,
+      subject: "🎵 Nuova canzone approvata: " + nomeFile,
+      htmlBody:
+        "<p>Hai approvato <b>" + nomeFile + "</b>.</p>" +
+        "<p>Richiesta originale: " + richiesta + "</p>" +
+        "<p>▶ <a href='" + link + "'>Apri su YouTube</a></p>" +
+        "<p>Salva il file con il nome <b>" + nomeFile + "</b> nella cartella della musica: " +
+        "il DJ virtuale lo riconoscerà e segnerà «Sul telefono: sì». " +
+        "Se preferisci un altro nome, correggilo nella colonna «Nome file» del foglio.</p>"
+    });
+  } catch (err) {
+    Logger.log("Email non inviata per " + nomeFile + ": " + err.message);
+  }
 }
 
 // ------------------------------------------------------------
